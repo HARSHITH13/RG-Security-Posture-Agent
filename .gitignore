@@ -1,0 +1,22 @@
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
+
+# Secrets
+*.env
+.env*
+*.pem
+*.pfx
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars

@@ -1,0 +1,637 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>RG+ Security Posture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: purple nav rail | main column | Ask Claude panel. Heatmap = 4 security areas x RG+ modules. */
+:root{
+  --bg:#f6f4fa; --surface:#ffffff; --ink:#1d1630; --muted:#6c6384; --line:#e4dfee;
+  --brand:#4a1f82; --brand-ink:#ffffff; --brand-soft:#efe8fb; --brand-line:#cdbdf0;
+  --ok:#2dbd8a; --risk:#f0a21c; --gap:#e5484d; --na:#a9a4b8;
+  --risk-ink:#9a5b00; --gap-ink:#b3262b; --ok-ink:#17795a;
+  --rail:#3b1670; --rail-ink:#e9defc; --rail-active:#5a2fa0;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-head:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#130e1f; --surface:#1b1530; --ink:#efeaf9; --muted:#a399bd; --line:#2f2750;
+  --brand:#b18cf2; --brand-ink:#1b1030; --brand-soft:#2a1f4a; --brand-line:#4a3a7d;
+  --risk-ink:#f5b84f; --gap-ink:#ff8a8e; --ok-ink:#5fdcb0; --rail:#0f0a1d; --rail-active:#35235f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#130e1f; --surface:#1b1530; --ink:#efeaf9; --muted:#a399bd; --line:#2f2750;
+  --brand:#b18cf2; --brand-ink:#1b1030; --brand-soft:#2a1f4a; --brand-line:#4a3a7d;
+  --risk-ink:#f5b84f; --gap-ink:#ff8a8e; --ok-ink:#5fdcb0; --rail:#0f0a1d; --rail-active:#35235f; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:14px;line-height:1.45;
+  padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--font-head);margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.app{display:grid;grid-template-columns:208px minmax(0,1fr) 340px;min-height:100vh}
+
+/* nav rail */
+.rail{background:var(--rail);color:var(--rail-ink);padding:20px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;align-self:start}
+.brand{font-family:var(--font-head);font-weight:700;font-size:22px;color:#fff;padding:0 8px}
+.brand small{display:block;font:500 10px var(--font-body);letter-spacing:.08em;text-transform:uppercase;color:#c3a8f5;margin-top:2px}
+.nav{margin-top:18px;display:flex;flex-direction:column;gap:2px}
+.nav button{background:none;border:0;text-align:left;padding:9px 10px;border-radius:7px;color:var(--rail-ink)}
+.nav button:hover{background:var(--rail-active)}
+.nav button[aria-current="true"]{background:var(--rail-active);color:#fff;font-weight:600}
+.who{margin-top:auto;display:flex;gap:10px;align-items:center;padding:8px}
+.avatar{width:32px;height:32px;border-radius:50%;background:#8b5cd6;color:#fff;display:grid;place-items:center;font-weight:600;font-size:12px}
+.who b{display:block;color:#fff;font-weight:600;font-size:13px}.who span{font-size:11px;color:#c3a8f5}
+
+/* main */
+main{padding:20px max(20px,env(safe-area-inset-right,0px)) 40px 24px;min-width:0;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.top h1{font-size:26px}
+.top p{margin:2px 0 0;color:var(--muted)}
+.pill{border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand);border-radius:999px;padding:6px 14px;font-weight:600;font-size:12px;white-space:nowrap}
+.banner{background:var(--brand-soft);border:1px dashed var(--brand-line);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--ink)}
+.src{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}
+.src select,.src input{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px;min-width:0}
+.src input{flex:1 1 220px}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 14px;font-weight:500}
+.btn:hover{border-color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink);font-weight:600}
+.meta{font-size:11px;color:var(--muted);margin-left:auto}
+
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-family:var(--font-body);font-weight:600}
+.kpi{display:flex;flex-direction:column;gap:6px}
+.kpi .n{font:700 30px var(--font-head);font-variant-numeric:tabular-nums}
+.kpi .n small{font-size:15px;color:var(--muted);font-weight:500}
+.kpi .s{color:var(--muted);font-size:12px}
+.ring-row{display:flex;gap:14px;align-items:center}
+.tag-gap{color:var(--gap-ink)}.tag-risk{color:var(--risk-ink)}.tag-ok{color:var(--ok-ink)}
+
+/* heatmap */
+.sec-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;margin-bottom:12px}
+.sec-head h3{font-size:17px}.sec-head p{margin:2px 0 0;color:var(--muted);font-size:12px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.scroll{overflow-x:auto}
+.hm{display:grid;grid-template-columns:200px repeat(var(--cols),minmax(44px,1fr));gap:6px;min-width:640px;align-items:center}
+.hm .mod{font-size:11px;color:var(--muted);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm .area{padding-right:8px}.hm .area b{display:block;font-weight:600;font-size:13px}.hm .area span{font-size:11px;color:var(--muted)}
+.cell{height:34px;border-radius:6px;border:2px solid transparent;color:#fff;font-weight:600;font-size:11px;font-variant-numeric:tabular-nums}
+.cell.ok{background:var(--ok)}.cell.risk{background:var(--risk);color:#2b1a00}.cell.gap{background:var(--gap)}.cell.na{background:var(--na)}
+.cell[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}
+.drill{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.drill h4{margin:0 0 6px;font:600 13px var(--font-head)}
+.item{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.item:last-child{border-bottom:0}
+.item .t{flex:1;min-width:0}.item .t div{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+
+.sev{display:inline-block;border-radius:5px;padding:1px 8px;font-size:11px;font-weight:600;text-transform:capitalize;white-space:nowrap}
+.sev.critical{background:var(--gap);color:#fff}.sev.high{background:color-mix(in srgb,var(--gap) 18%,transparent);color:var(--gap-ink)}
+.sev.medium{background:color-mix(in srgb,var(--risk) 22%,transparent);color:var(--risk-ink)}.sev.low{background:var(--brand-soft);color:var(--muted)}
+.chip{display:inline-block;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:1px 7px;font-size:11px;color:var(--muted);white-space:nowrap}
+.chip.zd{background:var(--gap);border-color:var(--gap);color:#fff;font-weight:600}
+.chip.conf-high{border-color:var(--gap);color:var(--gap-ink)}.chip.conf-medium{border-color:var(--risk);color:var(--risk-ink)}
+
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th{text-align:left;font:600 11px var(--font-body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:8px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td small{display:block;color:var(--muted)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px 11px;font-size:12px}
+.filters button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 28px;gap:4px 10px;font-size:12px}
+.bar .tr{grid-column:1/-1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden}.bar .tr i{display:block;height:100%;background:var(--brand)}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+
+/* chat */
+.chat{border-left:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;height:100vh;position:sticky;top:0;align-self:start}
+.chat header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.logo{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,#7b3fe4,#e0457b)}
+.chat header b{display:block;font-family:var(--font-head)}.chat header span{font-size:11px;color:var(--brand)}
+.ctx{margin:10px 16px 0;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px;color:var(--muted)}
+.ctx b{color:var(--brand)}
+.log{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-height:0}
+.msg{max-width:92%;border-radius:12px;padding:9px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.user{align-self:flex-end;background:var(--brand-soft);color:var(--ink);border:1px solid var(--brand-line)}
+.msg.bot{align-self:flex-start;border:1px solid var(--line);background:var(--surface)}
+.msg.bot h5{margin:0 0 4px;font:600 13px var(--font-head)}
+.msg .own{color:var(--muted);font-size:12px;margin-bottom:6px}
+.msg ol{margin:6px 0 8px;padding-left:18px;white-space:normal}.msg ol li{margin:3px 0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acts .dash{border:1px dashed var(--brand);color:var(--brand);background:none;border-radius:7px;padding:5px 11px;font-size:12px}
+.acts .plain{border:0;background:none;color:var(--muted);font-size:12px;padding:5px 4px}
+.note{font-size:11px;color:var(--muted);padding:6px 16px;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line)}
+.slash{display:flex;gap:6px;padding:0 16px 8px;overflow-x:auto}
+.slash button{font:11px ui-monospace,Menlo,monospace;color:var(--brand);border:1px solid var(--brand-line);background:var(--surface);border-radius:6px;padding:3px 8px;white-space:nowrap}
+.compose{padding:0 16px 14px;display:flex;flex-direction:column;gap:8px}
+.compose textarea{width:100%;min-height:62px;resize:vertical;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:9px 10px;font:inherit;color:var(--ink)}
+.compose .btn{align-self:flex-end}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:13px;z-index:20}
+
+/* scope bar, onboarding dialog */
+.scope{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ov{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 55%,transparent);display:grid;place-items:center;padding:16px;z-index:30;overflow:auto}
+.ov[hidden]{display:none}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:12px;width:min(560px,100%);padding:22px;display:flex;flex-direction:column;gap:14px}
+.modal h3{font-size:20px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.steps b{color:var(--brand)}
+.rows{display:flex;flex-direction:column;gap:8px;max-height:44vh;overflow:auto}
+.rg{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.rg input{margin-top:3px}.rg small{display:block;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.field input,.field select{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+.mrow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+/* relationship graph */
+.gwrap{overflow-x:auto}
+.gsvg{min-width:720px;width:100%;height:auto;display:block}
+.gnode{cursor:pointer}
+.gnode rect{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.gnode text{fill:var(--ink);font-size:11px;font-family:var(--font-body)}
+.gnode.t-advisory rect{stroke:var(--gap)}.gnode.t-component rect{stroke:var(--brand)}
+.gnode.t-module rect,.gnode.t-resource rect{stroke:var(--risk)}
+.gnode.t-repo rect,.gnode.t-rg rect{stroke:var(--ok)}.gnode.t-finding rect{stroke:var(--na)}
+.gnode.zd rect{fill:color-mix(in srgb,var(--gap) 14%,var(--surface))}
+.gnode.hit rect{fill:var(--brand-soft);stroke:var(--brand);stroke-width:2}
+.gnode.sel rect{stroke-width:3}
+.gnode.dim{opacity:.3}.gnode.off{opacity:.35}.gnode.off rect{stroke-dasharray:4 3}
+.gedge{fill:none;stroke:var(--line);stroke-width:1.4}.gedge.hit{stroke:var(--brand);stroke-width:2.2}.gedge.dim{opacity:.3}
+.gcol{fill:var(--muted);font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;font-family:var(--font-body)}
+
+@media (max-width:1180px){
+  .app{grid-template-columns:200px minmax(0,1fr)}
+  .chat{grid-column:1/-1;position:static;height:560px;border-left:0;border-top:1px solid var(--line)}
+}
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .rail{position:static;height:auto;flex-direction:row;align-items:center;gap:10px;padding:10px 16px;overflow-x:auto}
+  .brand small,.who{display:none}.nav{margin:0;flex-direction:row}.nav button{white-space:nowrap}
+  main{padding:16px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:no-preference){.cell{transition:transform .12s}.cell:hover{transform:translateY(-1px)}}
+</style>
+
+<div class="app">
+  <aside class="rail">
+    <div class="brand">RG+ Sec<small>Security posture agent</small></div>
+    <nav class="nav" aria-label="Sections" id="nav"></nav>
+    <div class="who"><div class="avatar">SC</div><div><b>Sarah Chen</b><span>Security lead · RG+</span></div></div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div><h1 id="overview">Overview</h1><p>Posture across code, dependencies, configuration and today's reported threats.</p></div>
+      <div class="scope"><span class="chip" id="scopeChip"></span><button class="btn" id="onbBtn" type="button">Scope &amp; sign-in</button><span class="pill" id="readyPill">Readiness: At risk</span></div>
+    </div>
+
+    <div class="banner" id="banner">Template with sample data. Set <code>USE_MOCK = false</code> in the script and point <code>API_BASE</code> at your backend to show live results. All names, CVE numbers and advisories here are placeholders. In the sample, the selected resource groups only change the Relationships view.</div>
+
+    <div class="src" role="group" aria-label="Scan source">
+      <label for="kind" class="chip">Source</label>
+      <select id="kind"><option value="local">Localhost folder</option><option value="github">GitHub</option><option value="azure">Azure DevOps</option></select>
+      <input id="ref" aria-label="Repository or folder" placeholder="C:\src\rgplus  ·  owner/repo  ·  https://dev.azure.com/org/project/_git/repo">
+      <button class="btn primary" id="scanBtn">Run scan</button>
+      <button class="btn" id="ingestBtn">Ingest advisories</button>
+      <span class="meta" id="meta"></span>
+    </div>
+
+    <section class="kpis" id="kpis" aria-label="Key figures"></section>
+
+    <section class="card" id="heatmap">
+      <div class="sec-head">
+        <div><h3>Security heatmap</h3><p>4 areas × RG+ modules. Select a cell to see what is behind it.</p></div>
+        <div class="legend"><span><i style="background:var(--ok)"></i>Compliant</span><span><i style="background:var(--risk)"></i>At risk</span><span><i style="background:var(--gap)"></i>Gap</span></div>
+      </div>
+      <div class="scroll"><div class="hm" id="hm"></div></div>
+      <div class="drill" id="drill"></div>
+    </section>
+
+    <section class="two">
+      <div class="card" id="findings">
+        <div class="sec-head"><div><h3>Open findings</h3><p id="fcount"></p></div><div class="filters" id="ffilters"></div></div>
+        <div class="scroll"><table><thead><tr><th>Severity</th><th>Issue</th><th>Module</th><th>Standard</th></tr></thead><tbody id="ftable"></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="sec-head"><div><h3>OWASP Top 10 coverage</h3><p>Findings by category</p></div></div>
+        <div class="bars" id="owasp"></div>
+        <div class="sec-head" style="margin-top:18px"><div><h3>Most violated rules</h3><p>Internal secure-development standard</p></div></div>
+        <div class="bars" id="st011"></div>
+      </div>
+    </section>
+
+    <section class="card" id="matches">
+      <div class="sec-head"><div><h3>RG+ components vs reported vulnerabilities</h3><p>Your libraries and systems matched against stored daily reports. Verify versions before acting.</p></div></div>
+      <div class="scroll"><table><thead><tr><th>Component</th><th>Module</th><th>Reported vulnerability</th><th>Confidence</th><th>Why</th></tr></thead><tbody id="mtable"></tbody></table></div>
+    </section>
+
+    <section class="card" id="relationships">
+      <div class="sec-head"><div><h3>Relationships</h3><p>Click a node. Downstream shows what it reaches (blast radius), upstream shows what leads to it.</p></div></div>
+      <div class="gwrap"><svg class="gsvg" id="gsvg" viewBox="0 0 960 380" role="group" aria-label="Relationship graph"></svg></div>
+      <div class="drill" id="gdetail"></div>
+    </section>
+
+    <section class="card" id="advisories">
+      <div class="sec-head"><div><h3>Daily vulnerability feed</h3><p>Stored once a day from the news source, tagged by OWASP category and zero-day status.</p></div>
+        <div class="filters" id="afilters"></div></div>
+      <div id="afeed"></div>
+    </section>
+  </main>
+
+  <aside class="chat" aria-label="Ask Claude">
+    <header><div class="logo"></div><div><b>Ask Claude</b><span>Security posture copilot</span></div></header>
+    <div class="ctx">Context: <b id="ctxArea">Overview</b> · <span id="ctxN"></span></div>
+    <div class="log" id="log" aria-live="polite"></div>
+    <div class="note"><span>Read-only · write actions need confirmation</span><span id="indexed"></span></div>
+    <div class="slash" id="slash"></div>
+    <form class="compose" id="form">
+      <textarea id="q" aria-label="Ask about findings, components or advisories" placeholder="Ask about findings, components, advisories or remediation…"></textarea>
+      <button class="btn primary" type="submit">Send</button>
+    </form>
+  </aside>
+</div>
+<div class="ov" id="ov" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ovT">
+    <div class="steps" id="steps"></div>
+    <h3 id="ovT"></h3>
+    <div id="ovBody"></div>
+    <div class="mrow" id="ovAct"></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ========= CONNECT YOUR BACKEND =========
+   Set USE_MOCK=false and API_BASE to your server. Expected JSON shapes are documented
+   next to each fetch below (same names as the hackathon brief). */
+const USE_MOCK = true;
+const API_BASE = "";   // e.g. "http://localhost:8000"
+
+const SAMPLE = {
+  modules: ["auth-service","billing-api","web-ui","data-layer","ci-pipeline","edge-gateway","reporting","mobile-bff"],
+  areas: [
+    {key:"APP",name:"Application code",desc:"OWASP Top 10 flaws in source",status:["ok","gap","risk","ok","ok","risk","ok","ok"]},
+    {key:"DEP",name:"Dependencies & supply chain",desc:"Unpinned, outdated, untrusted",status:["risk","ok","gap","risk","ok","ok","risk","ok"]},
+    {key:"CFG",name:"Secrets, crypto & config",desc:"Credentials, TLS, defaults",status:["ok","risk","ok","gap","risk","ok","ok","risk"]},
+    {key:"THREAT",name:"Emerging threat exposure",desc:"Matched to today's reports",status:["ok","ok","gap","risk","ok","gap","ok","ok"]}
+  ],
+  findings: [
+    {id:"CFG-001",area:"CFG",module:"data-layer",severity:"critical",title:"Hard-coded database credential",file:"config/db.py:14",owasp:"A07:2021 Authentication Failures",st011:"ST011-1025"},
+    {id:"APP-001",area:"APP",module:"billing-api",severity:"high",title:"SQL built by string concatenation",file:"invoice/query.py:88",owasp:"A03:2021 Injection",st011:"ST011-4025"},
+    {id:"APP-007",area:"APP",module:"billing-api",severity:"high",title:"User-supplied URL fetched server-side",file:"webhook/send.py:41",owasp:"A10:2021 SSRF",st011:"ST011-3010"},
+    {id:"CFG-004",area:"CFG",module:"data-layer",severity:"high",title:"TLS certificate validation disabled",file:"client/http.py:23",owasp:"A02:2021 Cryptographic Failures",st011:"ST011-8025"},
+    {id:"DEP-003",area:"DEP",module:"web-ui",severity:"high",title:"Package pulled from a non-registry URL",file:"package.json:31",owasp:"A08:2021 Integrity Failures",st011:"ST011-1040"},
+    {id:"APP-005",area:"APP",module:"web-ui",severity:"medium",title:"Unescaped output written to the page",file:"src/render.tsx:67",owasp:"A03:2021 Injection",st011:"ST011-3020"},
+    {id:"APP-009",area:"APP",module:"edge-gateway",severity:"medium",title:"Session cookie missing HttpOnly flag",file:"gateway/session.js:52",owasp:"A07:2021 Authentication Failures",st011:"ST011-5010"},
+    {id:"DEP-002",area:"DEP",module:"auth-service",severity:"medium",title:"No lockfile next to manifest",file:"pom.xml",owasp:"A06:2021 Outdated Components",st011:"ST011-1045"},
+    {id:"CFG-006",area:"CFG",module:"mobile-bff",severity:"medium",title:"Debug mode enabled",file:"settings.py:9",owasp:"A05:2021 Misconfiguration",st011:"ST011-1025"},
+    {id:"APP-012",area:"APP",module:"reporting",severity:"low",title:"Swallowed exception",file:"export/job.py:120",owasp:"A09:2021 Logging Failures",st011:"ST011-2025"}
+  ],
+  matches: [
+    {component:"example-web-framework",version:"4.1.0",module:"edge-gateway",title:"Sample report: pre-auth remote code execution under active attack",cves:"CVE-2026-00001",zero_day:true,confidence:"high",reason:"Version 4.1.0 is below fixed version 4.1.7"},
+    {component:"example-logging-lib",version:"2.14.1",module:"web-ui",title:"Sample report: logging library flaw lets attackers run code",cves:"CVE-2026-00002",zero_day:true,confidence:"high",reason:"Named with npm context; below fixed version 2.17.1"},
+    {component:"postgresql",version:"15.4",module:"data-layer",title:"Sample report: privilege escalation in database server",cves:"CVE-2026-00003",zero_day:false,confidence:"medium",reason:"Named in report; fixed version not stated, verify"},
+    {component:"example-json-lib",version:null,module:"billing-api",title:"Sample report: unsafe deserialization in JSON library",cves:"CVE-2026-00004",zero_day:false,confidence:"medium",reason:"Named in report; version unknown, verify"}
+  ],
+  advisories: [
+    {title:"Sample report: pre-auth remote code execution under active attack",cves:"CVE-2026-00001",owasp:"A03:2021 Injection",zero_day:true,first_seen:"Today"},
+    {title:"Sample report: logging library flaw lets attackers run code",cves:"CVE-2026-00002",owasp:"A09:2021 Logging Failures",zero_day:true,first_seen:"Today"},
+    {title:"Sample report: malicious packages found in public registry",cves:"",owasp:"A08:2021 Integrity Failures",zero_day:false,first_seen:"Today"},
+    {title:"Sample report: privilege escalation in database server",cves:"CVE-2026-00003",owasp:"A01:2021 Broken Access Control",zero_day:false,first_seen:"Yesterday"},
+    {title:"Sample report: unsafe deserialization in JSON library",cves:"CVE-2026-00004",owasp:"A08:2021 Integrity Failures",zero_day:false,first_seen:"Yesterday"},
+    {title:"Sample report: SSRF in cloud metadata proxy",cves:"CVE-2026-00005",owasp:"A10:2021 SSRF",zero_day:false,first_seen:"2 days ago"}
+  ],
+  components: 214, advisoriesToday: 3, scanned: "sample · never scanned", indexed: "sample data"
+};
+
+/* Launch track endpoints (session cookie or bearer token from Entra sign-in):
+   GET  /auth/login           -> redirects to Microsoft Entra ID, then back here
+   GET  /api/me               -> {name, upn, roles:[]}
+   GET  /api/resource-groups  -> [{id, sub, region, role, resources}]  only RGs the signed-in user can read
+   POST /api/onboard {rgs:[], kind, ref} -> links the code source to the chosen RGs and starts a scan
+   GET  /api/graph            -> {nodes:[{id,type,label,rg?,zero_day?}], edges:[{from,to,rel}]}
+   Node types: advisory, component, module, resource, repo, rg, finding.
+   Edges point left to right: advisory -> component -> module/resource -> repo/rg/finding. A resource node carries its rg id. */
+const SAMPLE_USERS = {
+  sarah:{name:"Sarah Chen",upn:"sarah.chen@contoso.example",rgs:[
+    {id:"rg-rgplus-dev",sub:"Contoso-Dev",region:"West Europe",role:"Reader",resources:12},
+    {id:"rg-rgplus-data",sub:"Contoso-Dev",region:"West Europe",role:"Reader",resources:5},
+    {id:"rg-rgplus-edge",sub:"Contoso-Dev",region:"North Europe",role:"Contributor",resources:7}]},
+  dev:{name:"Dev Patel",upn:"dev.patel@contoso.example",rgs:[
+    {id:"rg-rgplus-dev",sub:"Contoso-Dev",region:"West Europe",role:"Reader",resources:12}]}
+};
+SAMPLE.graph = {nodes:[
+  {id:"a1",type:"advisory",label:"Pre-auth RCE · CVE-2026-00001",zero_day:true},
+  {id:"a2",type:"advisory",label:"Logging flaw · CVE-2026-00002",zero_day:true},
+  {id:"a3",type:"advisory",label:"DB privilege escalation · CVE-2026-00003"},
+  {id:"c1",type:"component",label:"example-web-framework 4.1.0"},
+  {id:"c2",type:"component",label:"example-logging-lib 2.14.1"},
+  {id:"c3",type:"component",label:"postgresql 15.4"},
+  {id:"m1",type:"module",label:"edge-gateway"},
+  {id:"m2",type:"module",label:"web-ui"},
+  {id:"m3",type:"module",label:"data-layer"},
+  {id:"r1",type:"resource",label:"App Service · app-gateway-dev",rg:"rg-rgplus-dev"},
+  {id:"r2",type:"resource",label:"App Service · app-web-dev",rg:"rg-rgplus-dev"},
+  {id:"r3",type:"resource",label:"PostgreSQL · db-rgplus-dev",rg:"rg-rgplus-data"},
+  {id:"p1",type:"repo",label:"rgplus-platform (GitHub)"},
+  {id:"rg-rgplus-dev",type:"rg",label:"rg-rgplus-dev"},
+  {id:"rg-rgplus-data",type:"rg",label:"rg-rgplus-data"},
+  {id:"f1",type:"finding",label:"CFG-004 TLS check disabled"}],
+ edges:[
+  {from:"a1",to:"c1",rel:"affects"},{from:"a2",to:"c2",rel:"affects"},{from:"a3",to:"c3",rel:"affects"},
+  {from:"c1",to:"m1",rel:"used by"},{from:"c2",to:"m2",rel:"used by"},{from:"c3",to:"m3",rel:"used by"},
+  {from:"c1",to:"r1",rel:"runs on"},{from:"c2",to:"r2",rel:"runs on"},{from:"c3",to:"r3",rel:"runs on"},
+  {from:"m1",to:"p1",rel:"part of"},{from:"m2",to:"p1",rel:"part of"},{from:"m3",to:"p1",rel:"part of"},
+  {from:"r1",to:"rg-rgplus-dev",rel:"in"},{from:"r2",to:"rg-rgplus-dev",rel:"in"},{from:"r3",to:"rg-rgplus-data",rel:"in"},
+  {from:"m3",to:"f1",rel:"has"}]};
+
+/* GET /api/overview   -> {areas:[{key,name,desc,cells:[{module,status:'ok|risk|gap'}]}], modules:[], summary:{components,advisories_today,...}}
+   GET /api/findings   -> [{rule_id,area,module,severity,title,file,line,owasp,st011}]
+   GET /api/matches    -> [{component,version,module,title,cves,is_zero_day,confidence,reason}]
+   GET /api/advisories -> [{title,url,cves,owasp,is_zero_day,first_seen}]
+   POST /api/scan {kind,ref,branch} · POST /api/ingest · POST /api/chat {message,history} -> {answer}
+   Tokens (GitHub / Azure DevOps) stay on the server as environment variables; never ask for them here. */
+async function loadData(){
+  if(USE_MOCK) return SAMPLE;
+  const j = p => fetch(API_BASE+p,{credentials:"include"}).then(r=>r.json());
+  const [ov,f,m,a,g] = await Promise.all([j("/api/overview"),j("/api/findings"),j("/api/matches"),j("/api/advisories"),
+    j("/api/graph").catch(()=>({nodes:[],edges:[]}))]);
+  return {
+    modules: ov.modules,
+    areas: ov.areas.map(x=>({key:x.key,name:x.name,desc:x.desc,status:x.cells.map(c=>c.status)})),
+    findings: f.map(x=>({...x,id:x.rule_id,file:x.file+(x.line?":"+x.line:"")})),
+    matches: m.map(x=>({...x,zero_day:!!x.is_zero_day})),
+    advisories: a.map(x=>({...x,zero_day:!!x.is_zero_day})),
+    graph: g, components: ov.summary.components, advisoriesToday: ov.summary.advisories_today,
+    scanned: ov.scan ? ov.scan.target+" · "+ov.scan.scanned_at : "never scanned", indexed: "live"
+  };
+}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SEV = {critical:0,high:1,medium:2,low:3};
+const STATUS_LABEL = {ok:"Compliant",risk:"At risk",gap:"Gap"};
+let D, sel = null, fArea = "ALL", aFilter = "all";
+
+function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600)}
+
+function posture(){
+  const all = D.areas.flatMap(a=>a.status);
+  const gap = all.filter(s=>s==="gap").length, risk = all.filter(s=>s==="risk").length;
+  return Math.round(100*(all.length-gap-0.5*risk)/all.length);
+}
+
+function renderKpis(){
+  const p = posture(), zd = D.matches.filter(m=>m.zero_day && m.confidence==="high").length;
+  const crit = D.findings.filter(f=>SEV[f.severity]<=1).length, r = 26, c = 2*Math.PI*r;
+  const col = p>=80?"var(--ok)":p>=60?"var(--risk)":"var(--gap)";
+  $("kpis").innerHTML = `
+   <div class="card kpi"><h2>Posture score</h2><div class="ring-row">
+     <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Posture ${p} percent"><circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--line)" stroke-width="7"/>
+     <circle cx="32" cy="32" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c*p/100} ${c}" transform="rotate(-90 32 32)"/>
+     <text x="32" y="36" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)" font-family="Space Grotesk,sans-serif">${p}%</text></svg>
+     <div class="s">${D.areas.flatMap(a=>a.status).filter(s=>s==="gap").length} gaps across<br>${D.areas.length*D.modules.length} cells</div></div></div>
+   <div class="card kpi"><h2>Open findings</h2><div class="n">${D.findings.length}</div><div class="s"><span class="tag-gap">${crit} high or critical</span></div></div>
+   <div class="card kpi"><h2>Advisories today</h2><div class="n">${D.advisoriesToday}</div><div class="s">${D.advisories.filter(a=>a.zero_day).length} flagged zero-day</div></div>
+   <div class="card kpi"><h2>Zero-day matches</h2><div class="n ${zd?'tag-gap':''}">${zd}</div><div class="s">${D.components} components tracked</div></div>`;
+  const ready = zd||D.findings.some(f=>f.severity==="critical") ? "At risk" : crit ? "Watch" : "Healthy";
+  $("readyPill").textContent = "Readiness: "+ready;
+  $("ctxN").textContent = D.findings.length+" findings in scope";
+  $("meta").textContent = "Last scan: "+D.scanned;
+  $("indexed").textContent = "indexed: "+D.indexed;
+}
+
+function renderHeatmap(){
+  const el = $("hm"); el.style.setProperty("--cols",D.modules.length);
+  let h = `<div></div>` + D.modules.map(m=>`<div class="mod" title="${esc(m)}">${esc(m)}</div>`).join("");
+  D.areas.forEach(a=>{
+    h += `<div class="area"><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`;
+    a.status.forEach((s,i)=>{
+      const n = items(a.key,D.modules[i]).length, on = sel && sel.a===a.key && sel.m===D.modules[i];
+      h += `<button class="cell ${s}" data-a="${a.key}" data-m="${esc(D.modules[i])}" aria-pressed="${!!on}" aria-label="${esc(a.name)}, ${esc(D.modules[i])}: ${STATUS_LABEL[s]}, ${n} items">${n||""}</button>`;
+    });
+  });
+  el.innerHTML = h;
+  el.querySelectorAll(".cell").forEach(b=>b.onclick=()=>{sel={a:b.dataset.a,m:b.dataset.m};renderHeatmap();renderDrill();
+    $("ctxArea").textContent = D.areas.find(x=>x.key===sel.a).name+" · "+sel.m;});
+}
+function items(a,m){
+  if(a==="THREAT") return D.matches.filter(x=>x.module===m).map(x=>({sev:x.zero_day?"critical":x.confidence==="high"?"high":"medium",t:x.component+" "+(x.version||"(version unknown)"),d:x.title+" · "+x.reason}));
+  return D.findings.filter(f=>f.area===a&&f.module===m).map(f=>({sev:f.severity,t:f.title,d:f.id+" · "+f.file+" · "+f.st011}));
+}
+function renderDrill(){
+  const el=$("drill");
+  if(!sel){el.innerHTML=`<p style="color:var(--muted);margin:0">Select a cell above to see its findings or matched advisories.</p>`;return}
+  const a=D.areas.find(x=>x.key===sel.a), st=a.status[D.modules.indexOf(sel.m)], list=items(sel.a,sel.m);
+  el.innerHTML = `<h4>${esc(a.name)} · ${esc(sel.m)} <span class="chip">${STATUS_LABEL[st]}</span></h4>` +
+   (list.length? list.map(i=>`<div class="item"><span class="sev ${i.sev}">${i.sev}</span><div class="t">${esc(i.t)}<div>${esc(i.d)}</div></div></div>`).join("") : `<p style="color:var(--muted);margin:0">No open items in this cell.</p>`);
+}
+
+function renderFindings(){
+  const keys=["ALL",...D.areas.map(a=>a.key)];
+  $("ffilters").innerHTML = keys.map(k=>`<button aria-pressed="${k===fArea}" data-k="${k}">${k==="ALL"?"All":esc(D.areas.find(a=>a.key===k).name.split(" ")[0])}</button>`).join("");
+  $("ffilters").querySelectorAll("button").forEach(b=>b.onclick=()=>{fArea=b.dataset.k;renderFindings()});
+  const rows=D.findings.filter(f=>fArea==="ALL"||f.area===fArea).sort((a,b)=>SEV[a.severity]-SEV[b.severity]);
+  $("fcount").textContent = rows.length+" shown";
+  $("ftable").innerHTML = rows.map(f=>`<tr><td><span class="sev ${f.severity}">${f.severity}</span></td><td>${esc(f.title)}<small>${esc(f.id)} · ${esc(f.file)}</small></td><td>${esc(f.module)}</td><td><span class="chip">${esc(f.st011)}</span><small>${esc(f.owasp)}</small></td></tr>`).join("");
+  const count=(key)=>{const m={};D.findings.forEach(f=>{if(f[key])m[f[key]]=(m[f[key]]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+  const bars=(arr)=>{const mx=Math.max(1,...arr.map(x=>x[1]));return arr.map(([k,v])=>`<div class="bar"><span title="${esc(k)}">${esc(k)}</span><span>${v}</span><div class="tr"><i style="width:${100*v/mx}%"></i></div></div>`).join("")||"<p style='color:var(--muted);margin:0'>No data</p>"};
+  $("owasp").innerHTML = bars(count("owasp").slice(0,6)); $("st011").innerHTML = bars(count("st011").slice(0,5));
+}
+
+function renderMatches(){
+  $("mtable").innerHTML = D.matches.length ? D.matches.map(m=>`<tr><td><b>${esc(m.component)}</b><small>${esc(m.version||"version unknown")}</small></td><td>${esc(m.module)}</td>
+   <td>${m.zero_day?'<span class="chip zd">Zero-day</span> ':''}${esc(m.title)}<small>${esc(m.cves||"no CVE listed")}</small></td>
+   <td><span class="chip conf-${m.confidence}">${m.confidence}</span></td><td>${esc(m.reason)}</td></tr>`).join("")
+   : `<tr><td colspan="5" style="color:var(--muted)">No components match stored advisories.</td></tr>`;
+}
+function renderFeed(){
+  $("afilters").innerHTML = [["all","All"],["zd","Zero-day"],["cve","With CVE"]].map(([k,l])=>`<button aria-pressed="${aFilter===k}" data-k="${k}">${l}</button>`).join("");
+  $("afilters").querySelectorAll("button").forEach(b=>b.onclick=()=>{aFilter=b.dataset.k;renderFeed()});
+  const rows=D.advisories.filter(a=>aFilter==="all"||(aFilter==="zd"&&a.zero_day)||(aFilter==="cve"&&a.cves));
+  $("afeed").innerHTML = rows.map(a=>`<div class="item"><div class="t"><b style="font-weight:600">${esc(a.title)}</b><div>${esc(a.first_seen)} · ${esc(a.cves||"no CVE")}</div></div>
+   <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${a.zero_day?'<span class="chip zd">Zero-day</span>':''}<span class="chip">${esc(a.owasp||"Unclassified")}</span></span></div>`).join("") || "<p style='color:var(--muted)'>Nothing matches this filter.</p>";
+}
+
+/* nav */
+const SECTIONS=[["Overview","overview"],["Heatmap","heatmap"],["Findings","findings"],["Component matches","matches"],["Relationships","relationships"],["Daily feed","advisories"]];
+$("nav").innerHTML = SECTIONS.map(([l,id],i)=>`<button data-id="${id}" ${i===0?'aria-current="true"':''}>${l}</button>`).join("");
+$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  $("nav").querySelectorAll("button").forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","true");
+  $(b.dataset.id).scrollIntoView({behavior:"smooth",block:"start"})});
+
+/* source bar */
+$("scanBtn").onclick=async()=>{
+  const body={kind:$("kind").value,ref:$("ref").value.trim()};
+  if(USE_MOCK){toast("Sample mode: connect a backend to scan "+(body.ref||"a source"));return}
+  if(!body.ref){toast("Enter a folder, repository or URL first");return}
+  toast("Scanning…");
+  try{const r=await fetch(API_BASE+"/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(!r.ok) throw new Error((await r.json()).detail||r.status);
+    D=await loadData();renderAll();toast("Scan finished")}catch(e){toast("Scan failed: "+e.message)}};
+$("ingestBtn").onclick=async()=>{
+  if(USE_MOCK){toast("Sample mode: connect a backend to ingest the feed");return}
+  toast("Ingesting…");
+  try{await fetch(API_BASE+"/api/ingest",{method:"POST"});D=await loadData();renderAll();toast("Advisories updated")}catch(e){toast("Ingest failed: "+e.message)}};
+
+/* chat */
+const log=$("log"), hist=[];
+function addMsg(cls,html){const d=document.createElement("div");d.className="msg "+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+function planCard(){
+  const m=D.matches.find(x=>x.zero_day)||D.matches[0]; if(!m) return null;
+  return `<h5>Remediation plan · ${esc(m.component)} in ${esc(m.module)}</h5><div class="own">Owner suggestion: ${esc(m.module)} tech lead · severity critical</div>
+  <ol><li>Confirm the deployed version of ${esc(m.component)} (found ${esc(m.version||"unknown")}).</li><li>Upgrade to the fixed release named in the report, or apply the vendor mitigation.</li><li>Rotate any credentials reachable from that service.</li><li>Re-scan and attach the clean result as evidence.</li></ol>
+  <span class="chip">Report ${esc(m.cves||"no CVE")}</span> <span class="chip">${esc(m.module)}</span>
+  <div class="acts"><button class="dash" data-act="ticket">Create draft ticket</button><button class="plain" data-act="sum">Just summarize</button></div>`;
+}
+function mockAnswer(q){
+  const s=q.toLowerCase(), top=[...D.findings].sort((a,b)=>SEV[a.severity]-SEV[b.severity]).slice(0,3);
+  if(s.startsWith("/draft")||s.includes("ticket")||s.includes("remediat")||s.includes("plan")) return planCard()||"No matches to remediate.";
+  if(s.startsWith("/todays")||s.includes("advis")||s.includes("today")) return "Reported today:\n"+D.advisories.slice(0,3).map(a=>"• "+(a.zero_day?"[0-day] ":"")+a.title).join("\n");
+  if(s.startsWith("/top")||s.includes("risk")) return "Top risks:\n"+top.map(f=>`• ${f.id} ${f.title} (${f.module}, ${f.severity}, ${f.st011})`).join("\n");
+  return `Posture is ${posture()}%. ${D.findings.length} open findings, ${D.matches.filter(m=>m.zero_day).length} zero-day component matches. Start with ${top[0].id} in ${top[0].module}.\n(Sample answer: connect /api/chat for grounded replies.)`;
+}
+async function ask(q){
+  addMsg("user",esc(q)); hist.push({role:"user",content:q});
+  const wait=addMsg("bot","Thinking…");
+  let out;
+  if(USE_MOCK){await new Promise(r=>setTimeout(r,350));out=mockAnswer(q)}
+  else{try{const r=await fetch(API_BASE+"/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:q,history:hist.slice(-8)})});out=esc((await r.json()).answer)}catch(e){out="Could not reach the backend: "+esc(e.message)}}
+  wait.innerHTML = out.startsWith("<h5>")?out:out.replace(/\n/g,"<br>"); hist.push({role:"assistant",content:wait.textContent});
+  log.scrollTop=log.scrollHeight;
+}
+log.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;
+  if(b.dataset.act==="ticket") toast("Draft only: nothing was created. Confirm in your ticket tool.");
+  else {const m=D.matches[0];addMsg("bot",`${D.matches.filter(x=>x.zero_day).length} zero-day matches need a version check first; ${D.findings.filter(f=>SEV[f.severity]<=1).length} high or critical findings are in code.`)}});
+$("slash").innerHTML=["/summarize-posture","/top-risks","/todays-advisories","/draft-ticket"].map(c=>`<button type="button">${c}</button>`).join("");
+$("slash").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("q").value=b.textContent;$("q").focus()});
+$("form").onsubmit=e=>{e.preventDefault();const q=$("q").value.trim();if(q){$("q").value="";ask(q)}};
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("form").requestSubmit()}});
+
+/* ---- scope + onboarding: sign in -> pick resource groups -> enter code source ---- */
+let me = USE_MOCK ? SAMPLE_USERS.sarah : {name:"",upn:"Signed in"};
+let scope = USE_MOCK ? ["rg-rgplus-dev","rg-rgplus-data"] : [];   // empty = all RGs the user can read
+let onb = {step:1,user:"sarah",pick:[],kind:"github",ref:""};
+function renderScope(){
+  $("scopeChip").textContent = me.upn+" · "+(scope.length? scope.length+(scope.length===1?" resource group":" resource groups")+" in scope":"all resource groups");
+}
+async function listRgs(){
+  if(USE_MOCK) return SAMPLE_USERS[onb.user].rgs;
+  const r = await fetch(API_BASE+"/api/resource-groups",{credentials:"include"});
+  if(!r.ok) throw new Error("not signed in");
+  return r.json();
+}
+function openOnb(){onb.step=1;$("ov").hidden=false;renderOnb()}
+function closeOnb(){$("ov").hidden=true}
+async function renderOnb(){
+  const body=$("ovBody"), act=$("ovAct");
+  $("steps").innerHTML=["Sign in","Resource groups","Code source"].map((s,i)=>i+1===onb.step?`<b>${i+1}. ${s}</b>`:`<span>${i+1}. ${s}</span>`).join(" · ");
+  if(onb.step===1){
+    $("ovT").textContent="Sign in to see your resource groups";
+    body.innerHTML=`<p style="margin:0;color:var(--muted)">Sign in with Microsoft Entra ID. The product reads Azure as you, so it only lists resource groups your role already allows.</p>`+
+      (USE_MOCK?`<label class="field" style="margin-top:12px">Sample user<select id="demoUser"><option value="sarah">Sarah Chen · 3 resource groups</option><option value="dev">Dev Patel · 1 resource group</option></select></label>`:"");
+    act.innerHTML=`<button class="btn" type="button" data-o="close">Cancel</button><button class="btn primary" type="button" data-o="signin">Sign in with Microsoft</button>`;
+    if(USE_MOCK) $("demoUser").value=onb.user;
+  } else if(onb.step===2){
+    $("ovT").textContent="Choose resource groups";
+    body.innerHTML=`<p style="margin:0 0 10px;color:var(--muted)">Resource groups that ${esc(me.upn)} can read. Pick the ones to assess.</p><div class="rows" id="rgRows">Loading…</div>`;
+    act.innerHTML=`<button class="btn" type="button" data-o="back">Back</button><button class="btn primary" type="button" data-o="next">Continue</button>`;
+    try{
+      const rgs=await listRgs();
+      $("rgRows").innerHTML = rgs.map(g=>`<label class="rg"><input type="checkbox" data-rg="${esc(g.id)}" ${onb.pick.includes(g.id)?"checked":""}><span><b>${esc(g.id)}</b><small>${esc(g.sub)} · ${esc(g.region)} · ${esc(g.role)} · ${esc(g.resources)} resources</small></span></label>`).join("") || `<p style="color:var(--muted);margin:0">No resource groups found for this account.</p>`;
+    }catch(e){ $("rgRows").textContent="Could not load resource groups: "+e.message }
+  } else {
+    $("ovT").textContent="Enter your code source";
+    body.innerHTML=`<p style="margin:0 0 10px;color:var(--muted)">The repository is linked to the ${onb.pick.length} resource group${onb.pick.length===1?"":"s"} you chose. Access tokens stay on the server.</p>
+      <div style="display:flex;flex-direction:column;gap:10px">
+      <label class="field">Source<select id="obKind"><option value="github">GitHub</option><option value="azure">Azure DevOps</option><option value="local">Localhost folder</option></select></label>
+      <label class="field">Repository or folder<input id="obRef" placeholder="owner/repo · https://dev.azure.com/org/project/_git/repo · C:\\src\\rgplus" value="${esc(onb.ref)}"></label></div>`;
+    act.innerHTML=`<button class="btn" type="button" data-o="back">Back</button><button class="btn primary" type="button" data-o="finish">Save and scan</button>`;
+    $("obKind").value=onb.kind;
+  }
+}
+$("ov").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-o]"); if(!b) return; const o=b.dataset.o;
+  if(o==="close") return closeOnb();
+  if(o==="signin"){
+    if(USE_MOCK){onb.user=$("demoUser").value;me=SAMPLE_USERS[onb.user];onb.pick=[];onb.step=2;return renderOnb()}
+    location.href=API_BASE+"/auth/login"; return;
+  }
+  if(o==="back"){onb.step--;return renderOnb()}
+  if(o==="next"){ if(!onb.pick.length){toast("Pick at least one resource group");return} onb.step=3; return renderOnb() }
+  if(o==="finish"){
+    onb.kind=$("obKind").value; onb.ref=$("obRef").value.trim();
+    if(!onb.ref){toast("Enter the repository or folder");return}
+    if(USE_MOCK){scope=[...onb.pick];closeOnb();renderAll();toast("Sample mode: scope saved, no scan was run");return}
+    try{
+      const r=await fetch(API_BASE+"/api/onboard",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({rgs:onb.pick,kind:onb.kind,ref:onb.ref})});
+      if(!r.ok) throw new Error(r.status);
+      scope=[...onb.pick]; D=await loadData(); closeOnb(); renderAll(); toast("Onboarded. Scan started.");
+    }catch(err){toast("Onboarding failed: "+err.message)}
+  }
+});
+$("ov").addEventListener("change",e=>{
+  const c=e.target.closest("[data-rg]"); if(!c) return; const id=c.dataset.rg;
+  onb.pick = c.checked ? [...new Set([...onb.pick,id])] : onb.pick.filter(x=>x!==id);
+});
+$("onbBtn").onclick=openOnb;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("ov").hidden)closeOnb()});
+if(!USE_MOCK) fetch(API_BASE+"/api/me",{credentials:"include"}).then(r=>r.ok?r.json():null).then(j=>{if(j){me={name:j.name,upn:j.upn};renderScope()}}).catch(()=>{});
+
+/* ---- relationship graph: columns = advisory | component | module/resource | repo/RG/finding ---- */
+const GCOL={advisory:0,component:1,module:2,resource:2,repo:3,rg:3,finding:3};
+const GHEAD=["Advisory","Component","Module / Azure resource","Repo / RG / finding"];
+let G={nodes:[],edges:[]}, gSel=null;
+const inScope=n=>!scope.length || (n.type==="rg"?scope.includes(n.id):(n.type==="resource"&&n.rg?scope.includes(n.rg):true));
+function walk(start,dir){
+  const seen=new Set(), q=[start];
+  while(q.length){const x=q.pop();
+    G.edges.filter(e=>dir==="down"?e.from===x:e.to===x).map(e=>dir==="down"?e.to:e.from).forEach(y=>{if(!seen.has(y)){seen.add(y);q.push(y)}})}
+  return seen;
+}
+function renderGraph(){
+  G=D.graph||{nodes:[],edges:[]};
+  const svg=$("gsvg");
+  if(!G.nodes.length){svg.innerHTML=`<text class="gcol" x="10" y="30">No graph data yet. Run a scan.</text>`;$("gdetail").innerHTML="";return}
+  if(!gSel||!G.nodes.some(n=>n.id===gSel)) gSel=(G.nodes.find(n=>n.type==="advisory"&&n.zero_day)||G.nodes[0]).id;
+  const W=190,H=36,X0=10,STEP=250,cols=[[],[],[],[]];
+  G.nodes.forEach(n=>cols[GCOL[n.type]!==undefined?GCOL[n.type]:3].push(n));
+  const pos={};
+  cols.forEach((c,i)=>{const row=Math.min(52,310/Math.max(1,c.length));c.forEach((n,k)=>{pos[n.id]={x:X0+i*STEP,y:44+k*row}})});
+  const down=walk(gSel,"down"), up=walk(gSel,"up"), fw=new Set([gSel,...down]), bk=new Set([gSel,...up]), hit=new Set([...fw,...bk]);
+  let s=GHEAD.map((h,i)=>`<text class="gcol" x="${X0+i*STEP}" y="22">${h}</text>`).join("");
+  s+=G.edges.map(e=>{
+    const a=pos[e.from], b=pos[e.to]; if(!a||!b) return "";
+    const x1=a.x+W,y1=a.y+H/2,x2=b.x,y2=b.y+H/2;
+    const on=(fw.has(e.from)&&fw.has(e.to))||(bk.has(e.from)&&bk.has(e.to));
+    return `<path class="gedge ${on?"hit":(hit.size>1?"dim":"")}" d="M${x1} ${y1}C${x1+40} ${y1} ${x2-40} ${y2} ${x2} ${y2}"><title>${esc(e.rel||"")}</title></path>`;
+  }).join("");
+  s+=G.nodes.map(n=>{
+    const p=pos[n.id];
+    const cls=["gnode","t-"+n.type,n.zero_day?"zd":"",n.id===gSel?"sel":"",hit.has(n.id)?"hit":(hit.size>1?"dim":""),inScope(n)?"":"off"].join(" ");
+    const t=n.label.length>29?n.label.slice(0,28)+"…":n.label;
+    return `<g class="${cls}" data-n="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(n.type+": "+n.label)}" transform="translate(${p.x} ${p.y})"><rect width="${W}" height="${H}" rx="7"/><text x="10" y="22">${esc(t)}</text><title>${esc(n.label)}</title></g>`;
+  }).join("");
+  svg.innerHTML=s;
+  const byId=Object.fromEntries(G.nodes.map(n=>[n.id,n])), sel=byId[gSel];
+  const grp=set=>{
+    const m={}; [...set].forEach(id=>{const n=byId[id]; if(n)(m[n.type]=m[n.type]||[]).push(n.label)});
+    return Object.entries(m).map(([t,a])=>`<div class="item"><span class="chip">${esc(t)} · ${a.length}</span><div class="t">${a.map(esc).join(", ")}</div></div>`).join("")
+      || `<p style="color:var(--muted);margin:0">Nothing connected in this direction.</p>`;
+  };
+  $("gdetail").innerHTML=`<h4>${esc(sel.label)} <span class="chip">${esc(sel.type)}</span></h4>
+    <h4 style="margin-top:10px">Downstream: what it reaches</h4>${grp(down)}
+    <h4 style="margin-top:10px">Upstream: what leads here</h4>${grp(up)}`;
+}
+$("gsvg").addEventListener("click",e=>{const g=e.target.closest("[data-n]");if(g){gSel=g.dataset.n;renderGraph()}});
+$("gsvg").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){const g=e.target.closest("[data-n]");if(g){e.preventDefault();gSel=g.dataset.n;renderGraph()}}});
+
+function renderAll(){renderKpis();renderHeatmap();renderDrill();renderFindings();renderMatches();renderGraph();renderFeed();renderScope()}
+loadData().then(d=>{D=d;renderAll();const c=planCard();
+  addMsg("bot","Hi. Ask about a cell, a component or today's reports. Try a command below.");if(c)addMsg("bot",c)})
+ .catch(e=>{$("banner").textContent="Could not load data from "+API_BASE+": "+e.message});
+</script>
+
+</body></html>
