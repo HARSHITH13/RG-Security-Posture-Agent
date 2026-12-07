@@ -1,5 +1,6 @@
 # Phase 0 skeleton: resource group, observability and Key Vault. App Service, Functions, PostgreSQL, Redis,
-# Storage, OpenAI and the Entra app registration modules are added in Phase 3/4 (04-implementation-plan.md).
+# Storage and the Entra app registration modules are added in Phase 3/4 (04-implementation-plan.md).
+# The LLM is the external SDC LLM Gateway; its API key is stored as a Key Vault secret.
 locals {
   name = "rgsec-${var.env}"
 }

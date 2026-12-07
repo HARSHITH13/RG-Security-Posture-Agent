@@ -96,4 +96,4 @@ uv run mypy app
 ```
 
 Creates the resource group, Log Analytics, Application Insights and Key Vault. App Service, Functions, PostgreSQL,
-Redis, Storage, OpenAI and the Entra app follow in Phase 3/4.
+Redis, Storage and the Entra app follow in Phase 3/4. The LLM is the external SDC LLM Gateway (API key in Key Vault).

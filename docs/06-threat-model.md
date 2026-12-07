@@ -8,7 +8,7 @@ Scope: the RG+ Security Posture Agent itself (web/BFF, MCP, Functions, data stor
 3. Web/Functions ↔ Azure PaaS (MI, TLS)
 4. Functions ↔ external advisory sources (untrusted content)
 5. Web ↔ GitHub / ADO / ARM (user- or app-scoped tokens)
-6. Backend ↔ Azure OpenAI (in-tenant, MI)
+6. Backend ↔ SDC LLM Gateway (Siemens-internal, TLS, API key from Key Vault; advisory text + finding metadata only)
 
 ## Threats and mitigations
 

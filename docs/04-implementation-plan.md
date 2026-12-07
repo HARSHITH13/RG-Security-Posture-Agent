@@ -44,7 +44,7 @@ rgsec/
 │   └── tests/ (vitest + Playwright smoke)
 ├── terraform_prj/                    # IaC (path mandated by lint-pipeline instructions)
 │   ├── main.tf, variables.tf, outputs.tf, providers.tf (azurerm, azuread)
-│   ├── modules/{app_service, functions, postgres, redis, storage, keyvault, openai, monitoring, entra_app}
+│   ├── modules/{app_service, functions, postgres, redis, storage, keyvault, monitoring, entra_app}   # no LLM module: SDC LLM Gateway is an external service
 │   ├── policies/main.rego            # OPA/Conftest
 │   └── sentinel/{sentinel.hcl, main.sentinel}
 ├── pipelines/
@@ -98,19 +98,40 @@ The brief notes that the launch track needs 36–48 h, or two phases with graph 
 
 **Exit (Demo 1):** `rgsec scan ./sample-repo` + `rgsec ingest --fixture` produce findings, advisories and matches in the DB. The regression test runs in CI with a first precision/recall number.
 
+**Status (2026-12-07):** Phase 0 and Phase 1 are done (commit `484bd98`; 65 backend tests, ruff, mypy, frontend build and vitest are green). These Phase 0 items carry over:
+
+| Carry-over | Closed by |
+|------------|-----------|
+| 0.2 `openapi.json` not generated yet. SPA types in `frontend/src/api/types.ts` are hand-written | 2.1: export `openapi.json` from FastAPI, generate the TS types from it |
+| 0.5 Spike go/no-go notes not written | Before Phase 3 (`docs/spikes.md`) |
+| 0.6 Sandbox deploy of the empty app not verified | Early in Phase 2: run `scripts/deploy.ps1` against the sandbox |
+
 ### Phase 2 — API, dashboard and copilot (H14–H24)
 | # | Task | WS | Depends |
 |---|------|----|---------|
-| 2.1 | REST endpoints (overview, findings, advisories, matches, scan, ingest, scans/{id}) with a dev-only stub `RequestContext` | 1 | Phase 1 |
+| 2.1 | REST endpoints (overview, findings, advisories, matches, scan, ingest, scans/{id}) with a dev-only stub `RequestContext`. Export `openapi.json` and generate SPA types | 1 | Phase 1 |
 | 2.2 | Queue + Functions: scan_worker, ingest_daily/manual, match_worker. Local via Azurite + Functions Core Tools | 1,3 | 2.1 |
 | 2.3 | GitHub + ADO fetch adapters (PAT/App for now), blob staging, cleanup | 1 | 2.2 |
 | 2.4 | Wire SPA to live API. Source bar, scan/ingest buttons, ingest health banner | 4 | 2.1 |
-| 2.5 | LLM gateway (MI, prompt registry, llm_call log, budget) + LLM classifier v1 | 5 | 0.3 |
+| 2.5 | LLM gateway for the **SDC LLM Gateway** (OpenAI-compatible `/v1/chat/completions`, API key from Key Vault/`.env`, prompt registry, llm_call log, budget, rule fallback when unconfigured) + LLM classifier v1. See "LLM provider" below | 5 | 0.3 |
 | 2.6 | Chat orchestrator: slash commands (deterministic) → free text (function calling) → citation validator → sections | 5 | 2.1, 2.5 |
 | 2.7 | Chat panel UI (context chip, slash, plan card, confirmed vs advisory split, draft button) | 4 | 2.6 |
 | 2.8 | Drafts (create, confirm dialog). Confirm → ADO work item (stubbed if no Boards access) | 5 | 2.6 |
 
 **Exit (Demo 2): the full original brief works locally.** One screen, insight in under a minute, chat remediation plan.
+
+#### LLM provider: SDC LLM Gateway (replaces Azure OpenAI)
+
+The product uses the Siemens SDC LLM Gateway (`https://llm.sdc.siemens.cloud`, product page `https://sdc.siemens.cloud/products/sdc-llm-gateway`) instead of an Azure OpenAI deployment. See ADR-004.
+
+| Item | Value |
+|------|-------|
+| API | OpenAI-compatible: `POST {LLM_BASE_URL}/v1/chat/completions`, tool/function calling and JSON output supported. Called with `httpx` (TLS verified, timeouts, retries), no vendor SDK needed |
+| Auth | API key as `Authorization: Bearer`. `LLM_API_KEY` comes from Key Vault in Azure and from `.env` locally. Never logged, never committed |
+| Models (config) | `LLM_CLASSIFY_MODEL` default `gpt-5-mini`; `LLM_CHAT_MODEL` default `gpt-5.4`. Both must appear in the gateway catalogue (`GET /v1/models`) |
+| Data sent | Advisory title + summary and finding/match metadata (ids, rule, severity, path, versions). **No customer code**: `allow_code_snippets_to_llm` stays off |
+| No key configured | Rule-only classification and templated slash-command answers (the product still works) |
+| Still to confirm | (1) API key issued for the team; (2) gateway reachable from App Service egress (verify with the 0.6 deploy); (3) rate limits / cost per model for the `llm_call` cost estimate |
 
 ### Phase 3 — Launch track: identity, graph, MCP (H24–H36)
 | # | Task | WS | Depends |
@@ -191,7 +212,7 @@ The brief notes that the launch track needs 36–48 h, or two phases with graph 
 |------|-----------|--------|------------|
 | Organiser Entra/app-reg not ready | M | H | Own dev tenant for build. Config-only switch. Mock-user mode for UI work |
 | Venue network blocks THN | M | M | Fixture mode (organiser fixture feed), cached enrichment snapshots |
-| Azure OpenAI quota/region | M | M | Rule-only classification + templated slash answers. LLM optional at runtime |
+| SDC LLM Gateway key, rate limit or reachability from Azure | M | M | Rule-only classification + templated slash answers. LLM optional at runtime. Check reachability during the 0.6 sandbox deploy |
 | Semgrep rule false positives | H | M | Fixtures, negative tests, test-file downgrade, regression precision gate, suppressions |
 | Graph query slowness | L | M | Depth cap, indexes, materialised exposure view, perf test early |
 | MCP streamable HTTP behind App Service | L | M | Spike in Phase 0. Fallback: SSE transport or stdio proxy |

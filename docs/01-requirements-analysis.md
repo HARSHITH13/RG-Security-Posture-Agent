@@ -162,7 +162,7 @@ Derived entities that the brief implies but does not name: `ScanRun`, `IngestRun
 
 ## 7. Key observations from the starter template
 
-- Layout: purple nav rail | main column | "Ask Claude" chat panel. Keep it; rename the panel to "Ask Copilot" (we use Azure OpenAI).
+- Layout: purple nav rail | main column | "Ask Claude" chat panel. Keep it; rename the panel to "Ask Copilot" (we use the Siemens SDC LLM Gateway).
 - The template's `loadData()` already defines the JSON shapes for `/api/overview`, `/api/findings`, `/api/matches`, `/api/advisories`, `/api/graph`, `/api/me`, `/api/resource-groups`, `/api/onboard`. We keep these shapes so the template and our React rebuild agree.
 - The template assumes "Tokens stay on the server as environment variables". The brief (section 3.6) requires session-only user tokens and Key Vault server secrets. **The design follows the brief.**
 - Graph rendering uses 4 columns (advisory | component | module/resource | repo/RG/finding). Our `/api/graph` returns nodes with `type` and edges with `rel` plus evidence, so this layout still works. Paths are highlighted server-side.
@@ -175,7 +175,7 @@ Derived entities that the brief implies but does not name: `ScanRun`, `IngestRun
 | A1 | Organisers provide an Entra tenant, app registration rights, sandbox subscription with 4–6 RGs, three test users with different Reader assignments |
 | A2 | The seeded sample repo includes flaws in all four areas and a manual inventory file |
 | A3 | Only the ST011 rule-id list may be shared. Rule texts are summarised internally |
-| A4 | Azure OpenAI quota (e.g. `gpt-4o-mini` + `gpt-4o`) is available in the sandbox region |
+| A4 | An SDC LLM Gateway API key is available to the team and the gateway is reachable from the App Service egress |
 | A5 | "Module" = a top-level deployable unit in a repo (detected from manifests, or declared in `.rgsec.yaml`) |
 | A6 | Hacker News fixture feed is available as offline fallback |
 
@@ -183,6 +183,6 @@ Derived entities that the brief implies but does not name: `ScanRun`, `IngestRun
 
 1. Is commercial use of The Hacker News RSS permitted? (Licensing: link-out + attribution only until confirmed.)
 2. Official ST011 rule-id list and short titles. Confirm template ids (3010, 3020, 5010, 8025, 2025, 1040).
-3. Is code-snippet sharing with Azure OpenAI acceptable per tenant? (Default: off.)
+3. Is code-snippet sharing with the SDC LLM Gateway acceptable per tenant? (Default: off. Current approval: advisory text + finding metadata only.)
 4. Ticketing target for confirmed drafts: Azure Boards (default) or GitHub Issues?
 5. Is a GitHub App installable on the organiser's GitHub org, or only PAT/OAuth?

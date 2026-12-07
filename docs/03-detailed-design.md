@@ -377,5 +377,6 @@ All weights live in `config/scoring.yaml`. The UI shows "How is this calculated?
 | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` | KV reference for key | key yes |
 | `PG_HOST`, `PG_DB` (MI auth, no password) | — | no |
 | `REDIS_HOST` (Entra auth) | — | no |
-| `AOAI_ENDPOINT`, `AOAI_CHAT_DEPLOYMENT`, `AOAI_CLASSIFY_DEPLOYMENT` | — | no |
+| `LLM_BASE_URL` (default `https://llm.sdc.siemens.cloud`), `LLM_CLASSIFY_MODEL`, `LLM_CHAT_MODEL` | `gpt-5-mini`, `gpt-5.4` | no |
+| `LLM_API_KEY` (unset = LLM disabled, rule/template fallback) | KV reference | yes (KV) |
 | `INGEST_CRON`, `INGEST_FIXTURE_MODE`, `SCAN_LOCAL_ROOT` | — | no |

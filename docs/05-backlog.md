@@ -27,7 +27,7 @@ Priority: P1 = blocker for first customer, P2 = needed within first quarter, P3 
 |----|------|----------|-----------|
 | B-01 | Legal sign-off on The Hacker News commercial use. If refused, make THN optional and rely on open sources + licensed feeds | P1 | Licensing (9A) |
 | B-02 | Finalise IP ownership and ST011 sharing approval. Replace TBD ST011 ids in `st011-map.yaml` | P1 | Standards alignment |
-| B-03 | Private endpoints + VNet integration for Postgres, Redis, Storage, Key Vault, OpenAI. Disable public network access | P1 | Network isolation |
+| B-03 | Private endpoints + VNet integration for Postgres, Redis, Storage, Key Vault. Disable public network access | P1 | Network isolation |
 | B-04 | Penetration test and threat-model review by the security owner | P1 | Launch gate |
 | B-05 | Admin UI: service principal scopes, retention, LLM settings, suppression approval workflow | P1 | Operability |
 | B-06 | Background ARM inventory refresh with a customer-consented read-only identity (Lighthouse / per-tenant SP) instead of on-login refresh only | P2 | Freshness of system inventory |

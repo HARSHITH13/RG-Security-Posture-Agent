@@ -22,8 +22,7 @@ flowchart LR
     PG[(PostgreSQL Flexible<br/>relational + graph tables<br/>Row-Level Security)]
     RD[(Azure Cache for Redis<br/>server-side sessions, TTL)]
     ST[(Storage<br/>queues + ephemeral code blobs, 1-day lifecycle)]
-    KV[Key Vault<br/>GitHub App key, ADO service PAT, session key]
-    AOAI[Azure OpenAI<br/>Managed Identity]
+    KV[Key Vault<br/>GitHub App key, ADO service PAT, session key, LLM API key]
     AI[App Insights + Log Analytics]
     ACR[Container Registry]
   end
@@ -37,6 +36,7 @@ flowchart LR
     GH[GitHub repos]
     ADO[Azure DevOps repos + Boards]
     ARM[Azure Resource Manager<br/>as signed-in user]
+    LLMGW[SDC LLM Gateway<br/>OpenAI-compatible, API key]
   end
 
   U -- HTTPS cookie --> WEB
@@ -45,9 +45,9 @@ flowchart LR
   WEB <--> OIDC
   WEB --> ARM
   WEB --> GH & ADO
-  WEB --> PG & RD & ST & AOAI
+  WEB --> PG & RD & ST & LLMGW
   ST -- queue --> FN
-  FN --> PG & AOAI
+  FN --> PG & LLMGW
   FN --> THN & NVD & KEV & OSV & GHSA
   WEB & FN --> AI
   WEB & FN -. MI .-> KV
@@ -75,7 +75,7 @@ flowchart LR
 | ARM | Subscriptions, RGs, resources as the user | Trusted, user-scoped |
 | GitHub / Azure DevOps | Repo archive fetch; Boards work item on confirmed draft | Trusted, token-scoped |
 | THN, NVD, KEV, OSV, GHSA | Advisory and CVE data | **Untrusted content** |
-| Azure OpenAI | Classification + answer composition | In-tenant, MI auth |
+| SDC LLM Gateway | Classification + answer composition | Siemens-internal, API key (Key Vault). Advisory text and finding metadata only, no code |
 
 ## 4. Containers (C4 L2)
 
@@ -86,8 +86,8 @@ flowchart LR
 | **PostgreSQL Flexible** | PG 16, Entra auth (MI), `pg_trgm`, RLS | System of record: tenants, inventory, findings, advisories, matches, graph nodes/edges, runs, audit, drafts | Vertical; read replica later |
 | **Redis** | Azure Cache for Redis (TLS only) | Encrypted server-side session (user tokens, allowed-RG cache), rate-limit counters. TTL = session lifetime | — |
 | **Storage** | Queues: `scan-jobs`, `match-jobs`, `graph-jobs`, `ingest-jobs`. Blob: `code-staging` (lifecycle delete 1 day; deleted explicitly after scan) | Decoupling and ephemeral code staging | — |
-| **Key Vault** | RBAC mode | GitHub App private key, ADO service PAT (optional fallback), session encryption key, Entra client credential (certificate) | — |
-| **Azure OpenAI** | `gpt-4o-mini` (classification), `gpt-4o` (chat) | Structured classification; grounded answer composition | TPM quota |
+| **Key Vault** | RBAC mode | GitHub App private key, ADO service PAT (optional fallback), session encryption key, Entra client credential (certificate), SDC LLM Gateway API key | — |
+| **SDC LLM Gateway** (external) | OpenAI-compatible `/v1/chat/completions`; `LLM_CLASSIFY_MODEL` (default `gpt-5-mini`), `LLM_CHAT_MODEL` (default `gpt-5.4`) | Structured classification; grounded answer composition | Gateway rate limits |
 | **App Insights / Log Analytics** | OpenTelemetry distro | Logs, traces, metrics, alerts, workbook | — |
 
 ## 5. Components inside the backend (C4 L3)
@@ -187,7 +187,7 @@ sequenceDiagram
   participant F as ingest_daily
   participant S as Sources
   participant DB as Postgres
-  participant L as Azure OpenAI
+  participant L as SDC LLM Gateway
   participant M as match_worker
   T->>F: start (ingest_run row: running, idempotency key = date)
   F->>S: GET THN RSS (If-None-Match / If-Modified-Since)
@@ -232,7 +232,7 @@ question → intent router (slash command → fixed tool plan | free text → LL
 | Authorisation | App roles from the `roles` claim (Viewer/Scanner/Admin). Data scope = ARM-readable RGs. Both checked server-side in a FastAPI dependency |
 | Tenant isolation | `tenant_id` column on every table. RLS policies `USING (tenant_id = current_setting('app.tenant_id')::uuid)`. App DB role is not table owner and has no `BYPASSRLS` |
 | RG scoping | Per-transaction `SET LOCAL app.allowed_rgs = '{…}'`. Scoped tables carry `rg_ids uuid[]`. RLS adds `rg_ids && allowed_rgs` |
-| Secrets | Key Vault references in App Settings. Managed Identity for Postgres, Storage, Redis (Entra), OpenAI, Key Vault. No connection-string secrets |
+| Secrets | Key Vault references in App Settings. Managed Identity for Postgres, Storage, Redis (Entra), Key Vault. The SDC LLM Gateway API key is a Key Vault reference. No connection-string secrets |
 | Logging hygiene | Structlog JSON. Redaction processor for tokens, `Authorization`, `ghp_`, `pat`, JWT patterns. No request bodies of `/auth/*` |
 | Untrusted content | Advisory text is HTML-stripped, length-capped and stored as data. Rendered escaped. Sent to the LLM inside delimited `<untrusted_advisory>` blocks with a system instruction to ignore embedded instructions. Write tools are not exposed to the LLM |
 | Write actions | Only `create_draft`. Confirmation is a separate authenticated POST by a human with Scanner role, plus a CSRF token |
@@ -250,8 +250,7 @@ rg-rgsec-<env>
 ├── psql-rgsec (Flexible, Entra-only auth, PG16, B2s→GP)
 ├── redis-rgsec (Basic C0 dev / Standard C1 prod, TLS)
 ├── strgsec (queues + code-staging with lifecycle rule)
-├── kv-rgsec (RBAC)
-├── oai-rgsec (gpt-4o-mini, gpt-4o deployments)
+├── kv-rgsec (RBAC; includes llm-api-key for the external SDC LLM Gateway)
 ├── log-rgsec + appi-rgsec (+ alerts, workbook)
 └── Entra app registration (azuread provider): redirect URIs, app roles, API scope, ARM/ADO delegated permissions
 ```
@@ -266,5 +265,5 @@ rg-rgsec-<env>
 | Graph < 2 s | Depth-limited recursive CTE (≤ 6 hops), composite indexes `(tenant_id, src_id, rel)` and `(tenant_id, dst_id, rel)`, GIN on `rg_ids`, materialised `component_exposure` view refreshed after match |
 | Reliability | Queue-based workers with poison queues. Idempotency keys (`ingest_run.run_key`, `scan_run.id`). Outbox for graph updates |
 | Observability | OTel traces from web → queue → function (traceparent in message). Custom metrics. Workbook for ingest/scan health |
-| Cost | One plan for web and functions. `gpt-4o-mini` for classification. Cache enrichment for 24 h. Postgres Burstable tier in dev |
+| Cost | One plan for web and functions. A small model (`gpt-5-mini`) for classification. Cache enrichment for 24 h. Postgres Burstable tier in dev |
 | Maintainability | Hexagonal layout (engines pure, adapters isolated). Rule pack as data. OpenAPI-first contract shared with the SPA via generated TS types |

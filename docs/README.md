@@ -21,7 +21,7 @@ The documents follow this order: **requirements → architecture → decisions �
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2 + Alembic, Pydantic v2 |
 | Frontend | React 18 + TypeScript (Vite), rebuilt from the starter template (same layout, tokens, sections) |
 | Graph and data store | Azure Database for PostgreSQL Flexible Server: relational tables behind a graph API (recursive CTEs), Row-Level Security for tenant isolation |
-| LLM | Azure OpenAI (in-tenant), called with Managed Identity |
+| LLM | Siemens SDC LLM Gateway (OpenAI-compatible API, API key in Key Vault), see ADR-004 |
 | Hosting | Azure App Service (Linux container: SPA + API + MCP) and Azure Functions (ingest, scan worker, matcher) on the same dedicated plan |
 | IaC and CI | Terraform (`terraform_prj/`) and Azure DevOps pipelines with the mandated lint stage |
 | Identity | Microsoft Entra ID (OIDC auth code + PKCE, BFF pattern), app roles Viewer / Scanner / Admin, OBO for agents |
