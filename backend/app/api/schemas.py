@@ -158,3 +158,88 @@ class IngestRun(BaseModel):
 
 class Health(BaseModel):
     status: Literal["ok"]
+
+
+class ChatTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=4000)
+
+
+class ChatContext(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    area: AreaKey | None = None
+    module: str | None = Field(default=None, max_length=200)
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=8)
+    context: ChatContext = Field(default_factory=ChatContext)
+
+
+class ChatCitation(BaseModel):
+    type: Literal["finding", "match", "advisory"]
+    id: str
+    label: str
+    url: str | None
+
+
+class PlanStep(BaseModel):
+    step: str
+    owner: str | None
+    refs: list[str]
+
+
+class ChatSections(BaseModel):
+    confirmed: list[Finding]
+    advisory_matches: list[Match]
+    plan: list[PlanStep]
+
+
+class DraftPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(max_length=6000)
+    severity: Severity | None = None
+    refs: list[str] = Field(default_factory=list, max_length=50)
+
+
+class ChatAction(BaseModel):
+    kind: Literal["draft_ticket"]
+    payload: DraftPayload
+
+
+class ChatResponse(BaseModel):
+    answer_markdown: str
+    mode: Literal["command", "llm", "fallback"]
+    sections: ChatSections
+    citations: list[ChatCitation]
+    actions: list[ChatAction]
+
+
+class DraftCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["ticket"]
+    payload: DraftPayload
+
+
+class Draft(BaseModel):
+    id: str
+    kind: Literal["ticket", "pr"]
+    status: Literal["draft", "confirmed", "rejected"]
+    payload: DraftPayload
+    external_ref: str | None
+    created_at: datetime
+
+
+class DraftConfirmed(BaseModel):
+    id: str
+    status: Literal["confirmed"]
+    external_ref: str

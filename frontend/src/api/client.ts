@@ -2,6 +2,9 @@ import type {
   Advisory,
   ChatRequest,
   ChatResponse,
+  Draft,
+  DraftConfirmed,
+  DraftPayload,
   Finding,
   Graph,
   IngestAccepted,
@@ -72,6 +75,13 @@ export const api = {
   ingest: () => post<IngestAccepted>('/api/ingest'),
   ingestRuns: () => request<IngestRun[]>('/api/ingest/runs'),
   chat: (body: ChatRequest) => post<ChatResponse>('/api/chat', body),
+  createDraft: (payload: DraftPayload) => post<Draft>('/api/drafts', { kind: 'ticket', payload }),
+  // Confirmation is the only write to an external system; it carries the CSRF header the API requires.
+  confirmDraft: (id: string) =>
+    request<DraftConfirmed>(`/api/drafts/${encodeURIComponent(id)}/confirm`, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'rgsec' },
+    }),
 };
 
 /** Only allow http(s) links from API data, so `javascript:` and similar schemes never reach an href. */

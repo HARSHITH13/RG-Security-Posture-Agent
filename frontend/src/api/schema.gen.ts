@@ -21,6 +21,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Chat */
+        post: operations["post_chat_api_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Drafts */
+        get: operations["list_drafts_api_drafts_get"];
+        put?: never;
+        /** Create Draft */
+        post: operations["create_draft_api_drafts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drafts/{draft_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Draft */
+        post: operations["confirm_draft_api_drafts__draft_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/findings": {
         parameters: {
             query?: never;
@@ -222,6 +274,133 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** ChatAction */
+        ChatAction: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "draft_ticket";
+            payload: components["schemas"]["DraftPayload"];
+        };
+        /** ChatCitation */
+        ChatCitation: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "finding" | "match" | "advisory";
+            /** Url */
+            url: string | null;
+        };
+        /** ChatContext */
+        ChatContext: {
+            /** Area */
+            area?: ("APP" | "DEP" | "CFG" | "THREAT") | null;
+            /** Module */
+            module?: string | null;
+        };
+        /** ChatRequest */
+        ChatRequest: {
+            context?: components["schemas"]["ChatContext"];
+            /** History */
+            history?: components["schemas"]["ChatTurn"][];
+            /** Message */
+            message: string;
+        };
+        /** ChatResponse */
+        ChatResponse: {
+            /** Actions */
+            actions: components["schemas"]["ChatAction"][];
+            /** Answer Markdown */
+            answer_markdown: string;
+            /** Citations */
+            citations: components["schemas"]["ChatCitation"][];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "command" | "llm" | "fallback";
+            sections: components["schemas"]["ChatSections"];
+        };
+        /** ChatSections */
+        ChatSections: {
+            /** Advisory Matches */
+            advisory_matches: components["schemas"]["Match"][];
+            /** Confirmed */
+            confirmed: components["schemas"]["Finding"][];
+            /** Plan */
+            plan: components["schemas"]["PlanStep"][];
+        };
+        /** ChatTurn */
+        ChatTurn: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
+        /** Draft */
+        Draft: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** External Ref */
+            external_ref: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ticket" | "pr";
+            payload: components["schemas"]["DraftPayload"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "confirmed" | "rejected";
+        };
+        /** DraftConfirmed */
+        DraftConfirmed: {
+            /** External Ref */
+            external_ref: string;
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @constant
+             */
+            status: "confirmed";
+        };
+        /** DraftCreate */
+        DraftCreate: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "ticket";
+            payload: components["schemas"]["DraftPayload"];
+        };
+        /** DraftPayload */
+        DraftPayload: {
+            /** Description */
+            description: string;
+            /** Refs */
+            refs?: string[];
+            /** Severity */
+            severity?: ("critical" | "high" | "medium" | "low") | null;
+            /** Title */
+            title: string;
         };
         /** Finding */
         Finding: {
@@ -435,6 +614,15 @@ export interface components {
             /** Zero Day Matches */
             zero_day_matches: number;
         };
+        /** PlanStep */
+        PlanStep: {
+            /** Owner */
+            owner: string | null;
+            /** Refs */
+            refs: string[];
+            /** Step */
+            step: string;
+        };
         /** ScanAccepted */
         ScanAccepted: {
             /** Scan Id */
@@ -530,6 +718,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Advisory"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_chat_api_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_drafts_api_drafts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"][];
+                };
+            };
+        };
+    };
+    create_draft_api_drafts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_draft_api_drafts__draft_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftConfirmed"];
                 };
             };
             /** @description Validation Error */

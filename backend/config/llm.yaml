@@ -1,0 +1,8 @@
+# LLM gateway settings (ADR-004). Prices are USD per 1M tokens and only feed the llm_call cost ESTIMATE and the
+# per-tenant monthly budget. Replace with the SDC LLM Gateway price list once confirmed (04-implementation-plan.md).
+prices:
+  gpt-5-mini: {input: 0.25, output: 2.00}
+  gpt-5.4: {input: 2.50, output: 15.00}
+default_price: {input: 5.00, output: 20.00}   # unknown models are costed conservatively
+monthly_budget_usd: 50          # per tenant; when reached the product falls back to rules/templates
+max_output_tokens: 1500

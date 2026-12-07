@@ -297,6 +297,7 @@ def persist_advisories(conn: Connection, advisories: list[Advisory], reenrich_da
             " severity_estimated = EXCLUDED.severity_estimated, cvss = EXCLUDED.cvss, owasp_id = EXCLUDED.owasp_id,"
             " is_zero_day = EXCLUDED.is_zero_day, actively_exploited = EXCLUDED.actively_exploited,"
             " products = EXCLUDED.products, enrichment = EXCLUDED.enrichment, last_enriched_at = now(),"
+            " classified_by = EXCLUDED.classified_by, classification_confidence = EXCLUDED.classification_confidence,"
             " updated_at = now() WHERE advisory.first_seen_at > now() - make_interval(days => :days)"
             " RETURNING id, (xmax = 0) AS inserted"), params).first()
         if row is None:
@@ -310,6 +311,15 @@ def persist_advisories(conn: Connection, advisories: list[Advisory], reenrich_da
             conn.execute(text("INSERT INTO advisory_cve (advisory_id, cve_id) VALUES (:a, :c) ON CONFLICT DO NOTHING"),
                          {"a": adv_id, "c": cve})
     return {"new": len(new_hashes), "updated": updated, "new_hashes": new_hashes}
+
+
+def llm_classifications(conn: Connection, url_hashes: list[str]) -> dict[str, dict[str, Any]]:
+    """Stored LLM classifications (reused on re-ingest so the model is not called again for the same report)."""
+    rows = conn.execute(text(
+        "SELECT url_hash, owasp_id, classification_confidence, enrichment -> 'classification' -> 'owasp' AS evidence"
+        " FROM advisory WHERE url_hash = ANY(:h) AND classified_by = 'llm' AND owasp_id IS NOT NULL"),
+        {"h": url_hashes}).mappings().all()
+    return {r["url_hash"]: dict(r) for r in rows}
 
 
 def load_advisories(conn: Connection, url_hashes: list[str] | None = None, since_days: int = 365

@@ -203,48 +203,48 @@ const SEV_RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, lo
 
 export function sampleChatAnswer(message: string): ChatResponse {
   const q = message.toLowerCase();
-  const top = [...openFindings].sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity]).slice(0, 3);
-  const confirmed = top.map((x) => ({
-    rule_id: x.rule_id,
-    title: x.title,
-    module: x.module,
-    severity: x.severity,
-    file: x.file,
-    line: x.line,
-  }));
-  const advisory_matches = sampleMatches
-    .filter((m) => m.is_zero_day)
-    .map((m) => ({
-      component: m.component,
-      version: m.version,
-      module: m.module,
-      confidence: m.confidence,
-      advisory: { title: m.advisory.title, url: m.advisory.url },
-    }));
-  let answer: string;
-  let sections: ChatResponse['sections'] = { confirmed: [], advisory_matches: [], plan: [] };
+  const confirmed = [...openFindings].sort((a, b) => SEV_RANK[a.severity] - SEV_RANK[b.severity]).slice(0, 3);
+  const advisory_matches = sampleMatches.filter((m) => m.is_zero_day);
+  const cite = (items: (Finding | Match)[]): ChatResponse['citations'] =>
+    items.map((x) =>
+      'rule_id' in x
+        ? { type: 'finding', id: x.id, label: `${x.rule_id} ${x.file}:${x.line ?? ''}`, url: null }
+        : { type: 'match', id: x.id, label: `${x.component} ${x.version ?? ''}`.trim(), url: x.advisory.url },
+    );
+  const base = { mode: 'command' as const, citations: [] as ChatResponse['citations'], actions: [] as ChatResponse['actions'] };
   if (q.startsWith('/todays') || q.includes('advis') || q.includes('today')) {
-    answer = 'Reported today:\n' + sampleAdvisories.slice(0, 3).map((a) => `• ${a.is_zero_day ? '[0-day] ' : ''}${a.title}`).join('\n');
-    sections = { confirmed: [], advisory_matches, plan: [] };
-  } else if (q.startsWith('/top') || q.includes('risk')) {
-    answer = 'Top risks, split into confirmed code findings and advisory matches that need a version check.';
-    sections = { confirmed, advisory_matches, plan: [] };
-  } else if (q.startsWith('/draft') || q.includes('ticket') || q.includes('plan')) {
-    const m = sampleMatches[0]!;
-    answer = `Remediation plan · ${m.component} in ${m.module} (draft only: nothing is created without confirmation).`;
-    sections = {
-      confirmed: [],
-      advisory_matches: advisory_matches.slice(0, 1),
-      plan: [
-        { step: `Confirm the deployed version (found ${m.version ?? 'unknown'}).`, owner: `${m.module} tech lead` },
-        { step: 'Upgrade to the fixed release named in the report.', owner: `${m.module} tech lead` },
-        { step: 'Rotate credentials reachable from that service.', owner: 'Security lead' },
-        { step: 'Re-scan and attach the clean result as evidence.', owner: `${m.module} tech lead` },
+    const answer = 'Reported today:\n' + sampleAdvisories.slice(0, 3).map((a) => `• ${a.is_zero_day ? '[0-day] ' : ''}${a.title}`).join('\n');
+    return { ...base, answer_markdown: answer, sections: { confirmed: [], advisory_matches, plan: [] }, citations: cite(advisory_matches) };
+  }
+  if (q.startsWith('/top') || q.startsWith('/draft') || q.includes('risk') || q.includes('ticket') || q.includes('plan')) {
+    const plan = [
+      ...advisory_matches.map((m) => ({ step: `Upgrade ${m.component} ${m.version ?? ''} in ${m.module}: ${m.reason}`, owner: null, refs: [m.id] })),
+      ...confirmed.map((f) => ({ step: `${f.module}: ${f.title} at ${f.file}:${f.line ?? ''}`, owner: null, refs: [f.id] })),
+    ];
+    const refs = plan.flatMap((p) => p.refs);
+    return {
+      ...base,
+      answer_markdown: 'Top risks, split into confirmed code findings and advisory matches that need a version check. (Mock mode.)',
+      sections: { confirmed, advisory_matches, plan },
+      citations: cite([...advisory_matches, ...confirmed]),
+      actions: [
+        {
+          kind: 'draft_ticket',
+          payload: {
+            title: 'Remediate top security risks',
+            description: plan.map((p, i) => `${i + 1}. ${p.step}`).join('\n'),
+            severity: 'critical',
+            refs,
+          },
+        },
       ],
     };
-  } else {
-    answer = `Posture is ${sampleOverview.score}%. ${openFindings.length} open findings, ${sampleOverview.summary.zero_day_matches} zero-day component matches.\n(Sample answer from mock mode.)`;
-    sections = { confirmed: confirmed.slice(0, 1), advisory_matches: [], plan: [] };
   }
-  return { answer_markdown: answer, sections, citations: [], actions: [] };
+  return {
+    ...base,
+    mode: 'llm',
+    answer_markdown: `Posture is ${sampleOverview.score}%. ${openFindings.length} open findings, ${sampleOverview.summary.zero_day_matches} zero-day component matches.\n(Sample answer from mock mode.)`,
+    sections: { confirmed: confirmed.slice(0, 1), advisory_matches: [], plan: [] },
+    citations: cite(confirmed.slice(0, 1)),
+  };
 }

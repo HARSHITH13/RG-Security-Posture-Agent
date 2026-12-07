@@ -9,7 +9,9 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.api import actions, errors, read
+from app.adapters.ado import Boards, make_boards
+from app.adapters.llm.gateway import LlmGateway
+from app.api import actions, assist, errors, read
 from app.api.context import validate_auth_settings
 from app.api.schemas import Health
 from app.core.config import Settings, get_settings
@@ -19,7 +21,8 @@ from app.services.dispatch import Dispatcher, LocalDispatcher
 log = get_logger(__name__)
 
 
-def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None = None,
+               llm: LlmGateway | None = None, boards: Boards | None = None) -> FastAPI:
     settings = settings or get_settings()
     validate_auth_settings(settings)
 
@@ -39,9 +42,12 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
     )
     app.state.settings = settings
     app.state.dispatcher = dispatcher or LocalDispatcher()
+    app.state.llm = llm or LlmGateway(settings)
+    app.state.boards = boards or make_boards(settings)
     errors.install(app, hsts=settings.environment != "dev")
     app.include_router(read.router)
     app.include_router(actions.router)
+    app.include_router(assist.router)
 
     @app.get("/healthz", response_model=Health, tags=["health"])
     def healthz() -> Health:

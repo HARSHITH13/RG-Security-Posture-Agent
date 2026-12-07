@@ -57,6 +57,22 @@ class Settings(BaseSettings):
     scan_local_root: Path | None = None
     ingest_manual_min_interval_s: int = Field(default=900, ge=0)
 
+    # LLM: SDC LLM Gateway (OpenAI-compatible). No key => LLM disabled, rule/template fallback (ADR-004).
+    llm_base_url: str = Field(default="https://llm.sdc.siemens.cloud", pattern=r"^https://[A-Za-z0-9.-]+(:\d+)?$")
+    llm_api_key: SecretStr | None = None
+    llm_classify_model: str = "gpt-5-mini"
+    llm_chat_model: str = "gpt-5.4"
+    llm_timeout_s: float = Field(default=60.0, gt=0)
+    llm_config: Path = BACKEND_ROOT / "config" / "llm.yaml"
+    prompts_dir: Path = BACKEND_ROOT / "prompts"
+
+    # Azure Boards target for confirmed drafts. Not configured => stub reference (no external call).
+    # Phase 3 switches to the signed-in user's delegated token; the PAT is an interim, Key Vault-held secret.
+    ado_org: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9-]{0,49}$")
+    ado_project: str | None = Field(default=None, max_length=64)
+    ado_pat: SecretStr | None = None
+    ado_work_item_type: str = Field(default="Task", pattern="^(Task|Bug|Issue|User Story)$")
+
     def database_url(self) -> str:
         from sqlalchemy.engine import URL
 

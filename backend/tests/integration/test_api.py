@@ -3,14 +3,20 @@ fixture ingest -> matches, rate limit, and tenant / RG isolation through the API
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import text
 
+from app.adapters.ado import StubBoards
+from app.adapters.llm.gateway import LlmGateway
 from app.core.config import Settings
 from app.db.session import get_engine, scoped
 from app.main import create_app
@@ -21,11 +27,13 @@ pytestmark = pytest.mark.integration
 SAMPLES = Path(__file__).resolve().parents[3] / "samples"
 
 
-def _client(tenant: str, **overrides: object) -> TestClient:
+def _client(tenant: str, llm: LlmGateway | None = None, **overrides: object) -> TestClient:
     values: dict[str, object] = {"environment": "dev", "auth_mode": "dev", "dev_tenant": tenant,
                                  "dev_rgs": ["rg-api1", "rg-api2"], "scan_local_root": SAMPLES,
-                                 "ingest_fixture_mode": True, "ingest_manual_min_interval_s": 0, **overrides}
-    return TestClient(create_app(Settings(**values), dispatcher=InlineDispatcher()))  # type: ignore[arg-type]
+                                 "ingest_fixture_mode": True, "ingest_manual_min_interval_s": 0,
+                                 "llm_api_key": None, **overrides}
+    return TestClient(create_app(Settings(**values), dispatcher=InlineDispatcher(),  # type: ignore[arg-type]
+                                 llm=llm, boards=StubBoards()))
 
 
 @pytest.fixture(scope="module")
@@ -103,3 +111,70 @@ def test_local_scan_cannot_escape_root(scanned: dict[str, object]) -> None:
     client = scanned["client"]
     assert isinstance(client, TestClient)
     assert client.post("/api/scan", json={"kind": "local", "ref": "../backend"}).status_code == 422
+
+
+def test_chat_command_is_grounded_and_offers_a_draft(scanned: dict[str, object]) -> None:
+    client = scanned["client"]
+    assert isinstance(client, TestClient)
+    res = client.post("/api/chat", json={"message": "/top-risks"}).json()
+    assert res["mode"] == "command" and res["sections"]["plan"]
+    known = {f["id"] for f in client.get("/api/findings").json()} | {m["id"] for m in client.get("/api/matches").json()}
+    assert {c["id"] for c in res["citations"]} <= known
+    assert res["actions"][0]["kind"] == "draft_ticket"
+    fallback = client.post("/api/chat", json={"message": "what should I fix first?"}).json()
+    assert fallback["mode"] == "fallback" and "not configured" in fallback["answer_markdown"]
+
+
+def test_chat_llm_path_drops_invented_citations_and_logs_cost(scanned: dict[str, object], tenant: str) -> None:
+    replies = iter([
+        {"content": None, "tool_calls": [{"id": "c1", "type": "function",
+                                          "function": {"name": "list_matches", "arguments": "{\"limit\": 3}"}}]},
+        {"content": "done", "tool_calls": None},
+    ])
+    state: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        if "response_format" in body:  # final structured answer: cite one real match id and one invented id
+            tool_msg = next(m for m in body["messages"] if m["role"] == "tool")
+            state["real"] = json.loads(tool_msg["content"])[0]["id"]
+            message = {"content": json.dumps({"answer_markdown": "Patch it.", "confirmed_ids": ["invented"],
+                                              "match_ids": [state["real"], "invented"],
+                                              "plan": [{"step": "Upgrade", "refs": [state["real"], "x"]}]})}
+        else:
+            message = next(replies)
+        return httpx.Response(200, json={"choices": [{"message": message}],
+                                         "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+
+    gateway = LlmGateway(Settings(llm_api_key=SecretStr("k")), client=httpx.Client(transport=httpx.MockTransport(handler)))
+    client = _client(tenant, llm=gateway)
+    res = client.post("/api/chat", json={"message": "what is exposed?"}).json()
+    assert res["mode"] == "llm"
+    assert res["sections"]["confirmed"] == []
+    assert [m["id"] for m in res["sections"]["advisory_matches"]] == [state["real"]]
+    assert res["sections"]["plan"][0]["refs"] == [state["real"]]
+    with scoped("owner") as conn:
+        calls = conn.execute(text("SELECT count(*) FROM llm_call c JOIN tenant t ON t.id = c.tenant_id "
+                                  "WHERE t.name = :n AND c.outcome = 'ok'"), {"n": tenant}).scalar_one()
+    assert calls == 3
+
+
+def test_drafts_need_scanner_and_csrf_and_confirm_once(scanned: dict[str, object], tenant: str) -> None:
+    client = scanned["client"]
+    assert isinstance(client, TestClient)
+    finding_id = client.get("/api/findings").json()[0]["id"]
+    payload = {"title": "Fix it", "description": "steps", "severity": "high", "refs": [finding_id, str(uuid.uuid4())]}
+    draft = client.post("/api/drafts", json={"kind": "ticket", "payload": payload})
+    assert draft.status_code == 201
+    body = draft.json()
+    assert body["status"] == "draft" and body["payload"]["refs"] == [finding_id]  # invisible ref dropped
+    url = f"/api/drafts/{body['id']}/confirm"
+    csrf = {"X-Requested-With": "rgsec"}
+    assert client.post(url).status_code == 403
+    viewer = _client(tenant, dev_roles=["Viewer"])
+    assert viewer.post(url, headers=csrf).status_code == 403
+    other = _client(f"it-api-other-{uuid.uuid4().hex[:8]}")
+    assert other.post(url, headers=csrf).status_code == 404
+    ok = client.post(url, headers=csrf)
+    assert ok.status_code == 200 and ok.json()["external_ref"].startswith("stub-ado:")
+    assert client.post(url, headers=csrf).status_code == 409

@@ -71,32 +71,12 @@ export interface Graph {
   paths: string[][];
 }
 
-export interface ChatTurn {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-/** POST /api/chat */
-export interface ChatRequest {
-  message: string;
-  history: ChatTurn[];
-  context: { area?: string; module?: string };
-}
-
-export interface ChatCitation {
-  type: string;
-  id: string;
-  label: string;
-  url?: string;
-}
-
-export interface ChatResponse {
-  answer_markdown: string;
-  sections: {
-    confirmed: unknown[];
-    advisory_matches: unknown[];
-    plan: unknown[];
-  };
-  citations: ChatCitation[];
-  actions: { kind: 'draft_ticket'; payload: unknown }[];
-}
+export type ChatTurn = Schemas['ChatTurn'];
+export type ChatContext = Schemas['ChatContext'];
+export type ChatRequest = Schemas['ChatRequest'];
+export type ChatCitation = Schemas['ChatCitation'];
+export type PlanStep = Schemas['PlanStep'];
+export type ChatResponse = Schemas['ChatResponse'];
+export type DraftPayload = Schemas['DraftPayload'];
+export type Draft = Schemas['Draft'];
+export type DraftConfirmed = Schemas['DraftConfirmed'];

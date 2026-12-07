@@ -1,64 +1,65 @@
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import {
+  IxButton,
   IxChat,
   IxChatAiMessage,
   IxChatInput,
   IxChatUserMessage,
+  IxModal,
+  IxModalContent,
+  IxModalFooter,
+  IxModalHeader,
+  IxPill,
   IxTypography,
+  showToast,
 } from '@siemens/ix-react';
 import { api, safeExternalUrl } from '../../api/client';
+import { useMe } from '../../api/hooks';
 import { PageHeader } from '../../components/PageHeader';
-import type { ChatResponse, ChatTurn } from '../../api/types';
+import type { ChatContext, ChatResponse, ChatTurn, Draft, DraftPayload, Finding, Match } from '../../api/types';
 
-const SLASH = ['/summarize-posture', '/top-risks', '/todays-advisories', '/draft-ticket'];
+const SLASH = ['/summarize-posture', '/top-risks', '/zero-days', '/todays-advisories', '/draft-ticket'];
 const MAX_MESSAGE = 2000;
+const MODE_LABEL: Record<ChatResponse['mode'], string> = {
+  command: 'Command · stored data',
+  llm: 'AI answer · cited',
+  fallback: 'Rule-based answer',
+};
 
 type Msg = { id: number; role: 'user' | 'bot'; text: string; res?: ChatResponse };
 
-const str = (v: unknown): string => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
-const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+const confirmedText = (f: Finding) =>
+  `${f.rule_id} ${f.title} (${f.module}, ${f.severity}) · ${f.file}${f.line ? `:${f.line}` : ''}`;
 
-/** Confirmed finding → "RULE title (module, severity) · file:line"; tolerant of unknown shapes. */
-function confirmedText(item: unknown): string {
-  if (typeof item === 'string') return item;
-  const o = obj(item);
-  const loc = str(o.file) ? `${str(o.file)}${str(o.line) ? `:${str(o.line)}` : ''}` : '';
-  const meta = [str(o.module), str(o.severity)].filter(Boolean).join(', ');
-  return [`${str(o.rule_id)} ${str(o.title)}`.trim(), meta && `(${meta})`, loc && `· ${loc}`].filter(Boolean).join(' ');
-}
-
-function MatchItem({ item }: { item: unknown }) {
-  if (typeof item === 'string') return <li>{item}</li>;
-  const o = obj(item);
-  const adv = obj(o.advisory);
-  const href = safeExternalUrl(str(adv.url));
+function MatchItem({ m }: { m: Match }) {
+  const href = safeExternalUrl(m.advisory.url);
   return (
     <li>
-      {str(o.component)} {str(o.version) || '(version unknown)'} in {str(o.module)} · confidence {str(o.confidence)}
-      {str(adv.title) && ' · '}
+      {m.component} {m.version ?? '(version unknown)'} in {m.module} · confidence {m.confidence}
+      {m.is_zero_day && ' · zero-day'} ·{' '}
       {href ? (
         <a href={href} target="_blank" rel="noopener noreferrer">
-          {str(adv.title)}
+          {m.advisory.title}
         </a>
       ) : (
-        str(adv.title)
+        m.advisory.title
       )}
     </li>
   );
 }
 
-function planText(item: unknown): string {
-  if (typeof item === 'string') return item;
-  const o = obj(item);
-  return `${str(o.step)}${str(o.owner) ? ` — owner: ${str(o.owner)}` : ''}`;
-}
-
-/** Bot answer as plain text, split into "Confirmed in code" and "Advisory match — verify". */
-function Answer({ text, res }: { text: string; res?: ChatResponse }) {
+/** Bot answer as plain text (never HTML), split into "Confirmed in code" and "Advisory match — verify". */
+function Answer({ text, res, onDraft }: { text: string; res?: ChatResponse; onDraft: (p: DraftPayload) => void }) {
   const s = res?.sections;
+  const draft = res?.actions.find((a) => a.kind === 'draft_ticket');
   return (
     <div className="answer">
+      {res && (
+        <IxPill variant={res.mode === 'llm' ? 'information' : 'neutral'} outline>
+          {MODE_LABEL[res.mode]}
+        </IxPill>
+      )}
       <p className="plain">{text}</p>
       {!!s?.confirmed.length && (
         <section aria-label="Confirmed in code">
@@ -66,8 +67,8 @@ function Answer({ text, res }: { text: string; res?: ChatResponse }) {
             Confirmed in code
           </IxTypography>
           <ul>
-            {s.confirmed.map((c, i) => (
-              <li key={i}>{confirmedText(c)}</li>
+            {s.confirmed.map((f) => (
+              <li key={f.id}>{confirmedText(f)}</li>
             ))}
           </ul>
         </section>
@@ -78,8 +79,8 @@ function Answer({ text, res }: { text: string; res?: ChatResponse }) {
             Advisory match — verify
           </IxTypography>
           <ul>
-            {s.advisory_matches.map((m, i) => (
-              <MatchItem key={i} item={m} />
+            {s.advisory_matches.map((m) => (
+              <MatchItem key={m.id} m={m} />
             ))}
           </ul>
         </section>
@@ -89,10 +90,40 @@ function Answer({ text, res }: { text: string; res?: ChatResponse }) {
           <IxTypography format="body-sbold">Plan</IxTypography>
           <ol>
             {s.plan.map((p, i) => (
-              <li key={i}>{planText(p)}</li>
+              <li key={i}>
+                {p.step}
+                {p.owner ? ` — owner: ${p.owner}` : ''}
+              </li>
             ))}
           </ol>
         </section>
+      )}
+      {!!res?.citations.length && (
+        <section aria-label="Sources" className="citations">
+          <IxTypography format="body-sm" textColor="secondary">
+            Sources:{' '}
+            {res.citations.map((c, i) => {
+              const href = safeExternalUrl(c.url);
+              return (
+                <span key={c.id}>
+                  {i > 0 && ' · '}
+                  {href ? (
+                    <a href={href} target="_blank" rel="noopener noreferrer">
+                      {c.label}
+                    </a>
+                  ) : (
+                    c.label
+                  )}
+                </span>
+              );
+            })}
+          </IxTypography>
+        </section>
+      )}
+      {draft && (
+        <IxButton variant="secondary" onClick={() => onDraft(draft.payload)}>
+          Create draft ticket
+        </IxButton>
       )}
     </div>
   );
@@ -100,7 +131,7 @@ function Answer({ text, res }: { text: string; res?: ChatResponse }) {
 
 interface Props {
   contextLabel: string;
-  context: { area?: string; module?: string };
+  context: ChatContext;
 }
 
 export function ChatPage({ contextLabel, context }: Props) {
@@ -108,8 +139,31 @@ export function ChatPage({ contextLabel, context }: Props) {
     { id: 0, role: 'bot', text: "Hi. Ask about a heatmap cell, a component or today's reports. Try a suggested command above." },
   ]);
   const [q, setQ] = useState('');
+  const [draft, setDraft] = useState<Draft | null>(null);
   const nextId = useRef(1);
+  const modalRef = useRef<HTMLIxModalElement>(null);
+  const me = useMe();
+  const canConfirm = !!me.data?.roles.some((r) => r === 'Scanner' || r === 'Admin');
   const chat = useMutation({ mutationFn: api.chat });
+
+  const createDraft = useMutation({
+    mutationFn: api.createDraft,
+    onSuccess: (d) => {
+      setDraft(d);
+      void modalRef.current?.showModal();
+    },
+    onError: (e: Error) => void showToast({ message: `Could not create the draft: ${e.message}`, type: 'danger' }),
+  });
+
+  const confirmDraft = useMutation({
+    mutationFn: api.confirmDraft,
+    onSuccess: (r) => {
+      void modalRef.current?.closeModal('confirmed');
+      setDraft(null);
+      void showToast({ message: `Ticket created: ${r.external_ref}`, type: 'success' });
+    },
+    onError: (e: Error) => void showToast({ message: `Ticket not created: ${e.message}`, type: 'danger' }),
+  });
 
   const push = (m: Omit<Msg, 'id'>) => setMessages((list) => [...list, { ...m, id: nextId.current++ }]);
 
@@ -119,7 +173,7 @@ export function ChatPage({ contextLabel, context }: Props) {
     const history: ChatTurn[] = messages
       .slice(1)
       .slice(-8)
-      .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+      .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text.slice(0, 4000) }));
     setQ('');
     push({ role: 'user', text: message });
     chat.mutate(
@@ -156,7 +210,7 @@ export function ChatPage({ contextLabel, context }: Props) {
               <IxChatUserMessage key={m.id} message={m.text} />
             ) : (
               <IxChatAiMessage key={m.id}>
-                <Answer text={m.text} res={m.res} />
+                <Answer text={m.text} res={m.res} onDraft={(p) => createDraft.mutate(p)} />
               </IxChatAiMessage>
             ),
           )}
@@ -177,6 +231,38 @@ export function ChatPage({ contextLabel, context }: Props) {
           />
         </IxChat>
       </div>
+
+      <IxModal ref={modalRef} size="720" closeOnBackdropClick>
+        <IxModalHeader>Confirm draft ticket</IxModalHeader>
+        <IxModalContent>
+          {draft && (
+            <div className="draft-review" aria-label="Draft ticket">
+              <IxTypography format="body-sbold">{draft.payload.title}</IxTypography>
+              <IxTypography format="body-sm" textColor="secondary">
+                Severity: {draft.payload.severity ?? 'unknown'} · {draft.payload.refs?.length ?? 0} linked items
+              </IxTypography>
+              <pre className="plain draft-body">{draft.payload.description}</pre>
+              <IxTypography format="body-sm" textColor="secondary">
+                {canConfirm
+                  ? 'Confirming creates a work item in Azure Boards. Nothing is sent before you confirm.'
+                  : 'Only users with the Scanner role can create tickets. The draft is saved for them to review.'}
+              </IxTypography>
+            </div>
+          )}
+        </IxModalContent>
+        <IxModalFooter>
+          <IxButton variant="subtle-primary" onClick={() => void modalRef.current?.dismissModal()}>
+            Keep as draft
+          </IxButton>
+          <IxButton
+            disabled={!canConfirm || !draft}
+            loading={confirmDraft.isPending}
+            onClick={() => draft && confirmDraft.mutate(draft.id)}
+          >
+            Create ticket
+          </IxButton>
+        </IxModalFooter>
+      </IxModal>
     </>
   );
 }

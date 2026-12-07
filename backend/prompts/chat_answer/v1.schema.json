@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "answer_markdown": {"type": "string"},
+    "confirmed_ids": {"type": "array", "items": {"type": "string"}},
+    "match_ids": {"type": "array", "items": {"type": "string"}},
+    "plan": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "step": {"type": "string"},
+          "refs": {"type": "array", "items": {"type": "string"}}
+        },
+        "required": ["step", "refs"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["answer_markdown", "confirmed_ids", "match_ids", "plan"],
+  "additionalProperties": false
+}

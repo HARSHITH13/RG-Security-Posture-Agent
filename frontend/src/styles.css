@@ -925,6 +925,12 @@ a:hover {
 .answer ul, .answer ol { margin: 0.25rem 0 0.5rem; padding-left: 1.25rem; }
 .answer section { margin-top: 0.5rem; }
 .plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer > ix-pill { margin-bottom: 0.375rem; }
+.answer .citations { margin-top: 0.5rem; }
+.answer > ix-button { margin-top: 0.5rem; }
+.draft-review { display: flex; flex-direction: column; gap: 0.5rem; }
+.draft-body { max-height: 18rem; overflow: auto; padding: 0.5rem 0.75rem; border-radius: 4px;
+  background: var(--theme-color-component-1, rgba(0, 0, 0, 0.04)); font-family: inherit; font-size: 0.875rem; }
 
 .about-note { display: block; margin-top: 1rem; }
 

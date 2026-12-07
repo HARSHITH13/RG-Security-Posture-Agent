@@ -12,10 +12,12 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from app.adapters.llm.gateway import LlmGateway
 from app.core.config import Settings, get_settings
-from app.core.models import ScanResult
+from app.core.models import Advisory, Confidence, ScanResult
 from app.db import repo
 from app.db.session import scoped
+from app.engines.ingest.classify_llm import classify_with_llm
 from app.engines.ingest.pipeline import IngestOutcome, run_ingest
 from app.engines.matching.matcher import match_advisories
 from app.engines.scanner.extract import extract_archive
@@ -126,16 +128,36 @@ def ingest_job(run_key: str | None = None, settings: Settings | None = None,
             repo.finish_ingest_run(conn, run_id, "not_modified", {"items": 0}, etag=outcome.etag,
                                    last_modified=outcome.last_modified)
         return IngestJobOutcome(run_key, "not_modified", outcome, {})
+    llm_classified = _classify_unresolved(outcome.advisories, settings)
     with scoped("ingest") as conn:
         persisted = repo.persist_advisories(conn, outcome.advisories)
         stats: dict[str, Any] = {
             "items_total": outcome.items_total, "duplicates_in_feed": outcome.duplicates_in_feed,
             "advisories_new": persisted["new"], "advisories_updated": persisted["updated"],
             "errors": len(outcome.errors), "fixture_mode": settings.ingest_fixture_mode,
+            "llm_classified": llm_classified,
         }
         repo.finish_ingest_run(conn, run_id, "succeeded", stats, etag=outcome.etag, last_modified=outcome.last_modified)
     stats["matching"] = match_all_tenants([a.url_hash for a in outcome.advisories])
     return IngestJobOutcome(run_key, "succeeded", outcome, stats)
+
+
+def _classify_unresolved(advisories: list[Advisory], settings: Settings) -> int:
+    """Reuse stored LLM classifications, then ask the LLM only for advisories the rules left unclassified."""
+    with scoped("ingest") as conn:
+        stored = repo.llm_classifications(conn, [a.url_hash for a in advisories if a.owasp_id is None])
+    for adv in advisories:
+        prev = stored.get(adv.url_hash)
+        if adv.owasp_id is None and prev is not None:
+            adv.owasp_id = prev["owasp_id"]
+            adv.classified_by = "llm"
+            adv.classification_confidence = Confidence(prev["classification_confidence"])
+            adv.classification_evidence["owasp"] = prev["evidence"] or {"by": "llm"}
+    try:
+        return classify_with_llm(advisories, LlmGateway(settings))
+    except Exception as exc:  # the LLM is optional; ingest must never fail because of it
+        log.warning("llm_classification_skipped", error=type(exc).__name__)
+        return 0
 
 
 def _tenant_ids() -> list[UUID]:

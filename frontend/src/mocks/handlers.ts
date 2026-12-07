@@ -1,5 +1,5 @@
 import { http, HttpResponse, delay } from 'msw';
-import type { ChatRequest } from '../api/types';
+import type { ChatRequest, DraftPayload } from '../api/types';
 import {
   sampleAdvisories,
   sampleChatAnswer,
@@ -54,4 +54,15 @@ export const handlers = [
     await delay(350);
     return HttpResponse.json(sampleChatAnswer(typeof body?.message === 'string' ? body.message : ''));
   }),
+  http.post('/api/drafts', async ({ request }) => {
+    const body = (await request.json()) as { payload?: DraftPayload } | null;
+    const payload: DraftPayload = body?.payload ?? { title: 'Draft', description: '', severity: null, refs: [] };
+    return HttpResponse.json(
+      { id: 'mock-draft-1', kind: 'ticket', status: 'draft', payload, external_ref: null, created_at: new Date().toISOString() },
+      { status: 201 },
+    );
+  }),
+  http.post('/api/drafts/:id/confirm', ({ params }) =>
+    HttpResponse.json({ id: String(params.id), status: 'confirmed', external_ref: 'mock-ado:42' }),
+  ),
 ];
