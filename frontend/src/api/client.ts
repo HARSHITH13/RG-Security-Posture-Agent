@@ -5,11 +5,13 @@ import type {
   Finding,
   Graph,
   IngestAccepted,
+  IngestRun,
   Match,
   Me,
   Overview,
   ScanAccepted,
   ScanRequest,
+  ScanStatus,
 } from './types';
 
 /** Error with a user-safe message only (problem+json `title` or a generic text). */
@@ -66,7 +68,9 @@ export const api = {
   matches: () => request<Match[]>('/api/matches'),
   graph: () => request<Graph>('/api/graph'),
   scan: (body: ScanRequest) => post<ScanAccepted>('/api/scan', body),
+  scanStatus: (id: string) => request<ScanStatus>(`/api/scans/${encodeURIComponent(id)}`),
   ingest: () => post<IngestAccepted>('/api/ingest'),
+  ingestRuns: () => request<IngestRun[]>('/api/ingest/runs'),
   chat: (body: ChatRequest) => post<ChatResponse>('/api/chat', body),
 };
 

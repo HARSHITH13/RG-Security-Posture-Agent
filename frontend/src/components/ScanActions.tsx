@@ -14,8 +14,9 @@ import {
 } from '@siemens/ix-react';
 import { iconPlay, iconRefresh } from '@siemens/ix-icons/icons';
 import { api } from '../api/client';
-import type { ScanInfo, SourceKind } from '../api/types';
+import type { ScanInfo, ScanRequest, SourceKind } from '../api/types';
 import { formatDateTime } from '../lib/format';
+import { pollUntil } from '../lib/poll';
 
 const KINDS: { value: SourceKind; label: string }[] = [
   { value: 'local', label: 'Localhost folder' },
@@ -36,20 +37,33 @@ export function ScanActions({ lastScan }: { lastScan: ScanInfo | null | undefine
   const qc = useQueryClient();
 
   const scan = useMutation({
-    mutationFn: api.scan,
-    onSuccess: async () => {
+    mutationFn: async (body: ScanRequest) => {
+      const { scan_id } = await api.scan(body);
       void modalRef.current?.closeModal('scanned');
+      toast('Scan started.');
+      return pollUntil(() => api.scanStatus(scan_id), (s) => s.status === 'succeeded' || s.status === 'failed');
+    },
+    onSuccess: async (status) => {
       await qc.invalidateQueries();
-      toast('Scan accepted. Results will refresh shortly.', 'success');
+      if (!status) toast('Scan is still running. Results refresh automatically.');
+      else if (status.status === 'failed') toast('Scan failed. Check the source and try again.', 'danger');
+      else toast('Scan finished. Dashboard updated.', 'success');
     },
     onError: (e: Error) => toast(`Scan failed: ${e.message}`, 'danger'),
   });
 
   const ingest = useMutation({
-    mutationFn: api.ingest,
-    onSuccess: async () => {
+    mutationFn: async () => {
+      const { run_id } = await api.ingest();
+      toast('Advisory ingest started.');
+      const runs = await pollUntil(api.ingestRuns, (rs) => rs.some((r) => r.id === run_id && r.status !== 'running'));
+      return runs?.find((r) => r.id === run_id) ?? null;
+    },
+    onSuccess: async (run) => {
       await qc.invalidateQueries();
-      toast('Advisory ingest started.', 'success');
+      if (!run) toast('Ingest is still running. Results refresh automatically.');
+      else if (run.status === 'failed') toast('Ingest failed. The feed health banner shows details.', 'danger');
+      else toast('Advisory ingest finished. Matches updated.', 'success');
     },
     onError: (e: Error) => toast(`Ingest failed: ${e.message}`, 'danger'),
   });
@@ -95,7 +109,7 @@ export function ScanActions({ lastScan }: { lastScan: ScanInfo | null | undefine
             </IxSelect>
             <IxInput
               label="Repository or folder"
-              placeholder="C:\src\rgplus · owner/repo · https://dev.azure.com/org/project/_git/repo"
+              placeholder="sample-repo (folder under the scan root) · owner/repo · https://dev.azure.com/org/project/_git/repo"
               value={ref}
               maxLength={MAX_REF}
               onValueChange={(e) => setRef(e.detail)}
