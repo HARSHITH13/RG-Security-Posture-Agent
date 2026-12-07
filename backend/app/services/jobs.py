@@ -23,6 +23,7 @@ from app.engines.matching.matcher import match_advisories
 from app.engines.scanner.extract import extract_archive
 from app.engines.scanner.orchestrator import scan
 from app.observability.logging import get_logger
+from app.services.job_messages import ScanJob
 
 log = get_logger(__name__)
 
@@ -57,7 +58,8 @@ def scan_local(path: Path, tenant_id: UUID, rg_ids: list[UUID], actor_oid: str, 
 
 
 def run_local_scan(scan_id: UUID, path: Path, tenant_id: UUID, rg_ids: list[UUID], actor_oid: str, *,
-                   full: bool = False, settings: Settings | None = None) -> ScanOutcome:
+                   full: bool = False, settings: Settings | None = None, rematch: bool = True,
+                   display_name: str | None = None) -> ScanOutcome:
     """Run a queued scan of a local directory or archive (worker side)."""
     settings = settings or get_settings()
     tmpdir: Path | None = None
@@ -72,7 +74,7 @@ def run_local_scan(scan_id: UUID, path: Path, tenant_id: UUID, rg_ids: list[UUID
         else:
             raise FileNotFoundError("scan target not found")
         with scoped("app", tenant_id, rg_ids) as conn:
-            repo_id = repo.upsert_repository(conn, tenant_id, source_id, path.stem, rg_ids)
+            repo_id = repo.upsert_repository(conn, tenant_id, source_id, display_name or path.stem, rg_ids)
             prev = None if full else repo.previous_hashes(conn, repo_id)
             suppressed = repo.active_suppressions(conn)
         result = scan(root, settings=settings, previous_hashes=prev, suppressed_fingerprints=suppressed)
@@ -89,8 +91,36 @@ def run_local_scan(scan_id: UUID, path: Path, tenant_id: UUID, rg_ids: list[UUID
     finally:
         if tmpdir is not None:
             shutil.rmtree(tmpdir, ignore_errors=True)
-    matching = match_tenant(tenant_id)
+    matching = match_tenant(tenant_id) if rematch else {}
     return ScanOutcome(scan_id, result, persisted, matching)
+
+
+def scan_already_done(scan_id: UUID, tenant_id: UUID, rg_ids: list[UUID]) -> bool:
+    """Queue messages can be delivered more than once; a finished scan is not repeated."""
+    with scoped("app", tenant_id, rg_ids) as conn:
+        status = conn.execute(text("SELECT status FROM scan_run WHERE id = :id"), {"id": scan_id}).scalar_one_or_none()
+    return status == "succeeded"
+
+
+def run_scan_job(job: ScanJob, settings: Settings) -> ScanOutcome:
+    """Worker entry for a queued scan. Local paths are re-validated against the allowlisted root here too."""
+    from app.services.sources import resolve_local_path
+
+    if job.kind == "local":
+        path = resolve_local_path(settings.scan_local_root, job.ref)
+        return run_local_scan(job.scan_id, path, job.tenant_id, job.rg_ids, job.actor_oid, settings=settings,
+                              rematch=False)
+    from app.adapters.repo_fetch import fetch_archive
+
+    with tempfile.TemporaryDirectory(prefix="rgsec-fetch-") as tmp:
+        try:
+            archive = fetch_archive(job.kind, job.ref, job.branch, Path(tmp), settings)
+        except Exception as exc:
+            with scoped("app", job.tenant_id, job.rg_ids) as conn:
+                repo.finish_scan_run(conn, job.scan_id, "failed", {}, type(exc).__name__)
+            raise
+        return run_local_scan(job.scan_id, archive, job.tenant_id, job.rg_ids, job.actor_oid, settings=settings,
+                              rematch=False, display_name=job.ref.rstrip("/").rsplit("/", 1)[-1])
 
 
 @dataclass
@@ -102,7 +132,7 @@ class IngestJobOutcome:
 
 
 def ingest_job(run_key: str | None = None, settings: Settings | None = None,
-               run_id: UUID | None = None) -> IngestJobOutcome:
+               run_id: UUID | None = None, rematch: bool = True) -> IngestJobOutcome:
     """Idempotent ingest run keyed by ``run_key`` (default: today's UTC date).
 
     ``run_id`` is passed when the API already registered the run (so it could return the id with 202).
@@ -138,7 +168,8 @@ def ingest_job(run_key: str | None = None, settings: Settings | None = None,
             "llm_classified": llm_classified,
         }
         repo.finish_ingest_run(conn, run_id, "succeeded", stats, etag=outcome.etag, last_modified=outcome.last_modified)
-    stats["matching"] = match_all_tenants([a.url_hash for a in outcome.advisories])
+    if rematch:
+        stats["matching"] = match_all_tenants([a.url_hash for a in outcome.advisories])
     return IngestJobOutcome(run_key, "succeeded", outcome, stats)
 
 

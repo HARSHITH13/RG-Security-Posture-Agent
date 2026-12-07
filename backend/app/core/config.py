@@ -57,6 +57,13 @@ class Settings(BaseSettings):
     scan_local_root: Path | None = None
     ingest_manual_min_interval_s: int = Field(default=900, ge=0)
 
+    # Job dispatch: "local" = in-process worker thread; "queue" = Azure Storage queues consumed by the Functions
+    # workers (functions/function_app.py). Production uses the account URL + Managed Identity; local development
+    # can use an Azurite connection string (RGSEC_STORAGE_CONNECTION=UseDevelopmentStorage=true).
+    dispatch_mode: str = Field(default="local", pattern="^(local|queue)$")
+    storage_account_url: str | None = Field(default=None, pattern=r"^https://[a-z0-9]{3,24}\.queue\.core\.windows\.net/?$")
+    storage_connection: SecretStr | None = None
+
     # LLM: SDC LLM Gateway (OpenAI-compatible). No key => LLM disabled, rule/template fallback (ADR-004).
     llm_base_url: str = Field(default="https://llm.sdc.siemens.cloud", pattern=r"^https://[A-Za-z0-9.-]+(:\d+)?$")
     llm_api_key: SecretStr | None = None
@@ -72,6 +79,9 @@ class Settings(BaseSettings):
     ado_project: str | None = Field(default=None, max_length=64)
     ado_pat: SecretStr | None = None
     ado_work_item_type: str = Field(default="Task", pattern="^(Task|Bug|Issue|User Story)$")
+    # Code fetch for remote scans (2.3). Optional: public GitHub repos work without a token. The ADO PAT above is
+    # also used to read Azure Repos (Code: Read scope). Phase 3 replaces both with the user's delegated token.
+    github_token: SecretStr | None = None
 
     def database_url(self) -> str:
         from sqlalchemy.engine import URL

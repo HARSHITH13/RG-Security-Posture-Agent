@@ -32,8 +32,8 @@ def _client(tenant: str, llm: LlmGateway | None = None, **overrides: object) -> 
                                  "dev_rgs": ["rg-api1", "rg-api2"], "scan_local_root": SAMPLES,
                                  "ingest_fixture_mode": True, "ingest_manual_min_interval_s": 0,
                                  "llm_api_key": None, **overrides}
-    return TestClient(create_app(Settings(**values), dispatcher=InlineDispatcher(),  # type: ignore[arg-type]
-                                 llm=llm, boards=StubBoards()))
+    settings = Settings(**values)  # type: ignore[arg-type]
+    return TestClient(create_app(settings, dispatcher=InlineDispatcher(settings), llm=llm, boards=StubBoards()))
 
 
 @pytest.fixture(scope="module")

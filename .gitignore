@@ -9,6 +9,7 @@ Thumbs.db
 *.pem
 *.pfx
 *.key
+local.settings.json
 
 # Python
 __pycache__/

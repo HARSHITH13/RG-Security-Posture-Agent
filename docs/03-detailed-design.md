@@ -379,4 +379,8 @@ All weights live in `config/scoring.yaml`. The UI shows "How is this calculated?
 | `REDIS_HOST` (Entra auth) | — | no |
 | `LLM_BASE_URL` (default `https://llm.sdc.siemens.cloud`), `LLM_CLASSIFY_MODEL`, `LLM_CHAT_MODEL` | `gpt-5-mini`, `gpt-5.4` | no |
 | `LLM_API_KEY` (unset = LLM disabled, rule/template fallback) | KV reference | yes (KV) |
+| `DISPATCH_MODE` (`local` / `queue`), `STORAGE_ACCOUNT_URL` (MI) or `STORAGE_CONNECTION` (Azurite, dev only) | `queue` | conn. string yes |
+| `ADO_ORG`, `ADO_PROJECT`, `ADO_WORK_ITEM_TYPE`; `ADO_PAT` (Boards + Code: Read, interim until Phase 3 OBO) | KV reference for PAT | PAT yes (KV) |
+| `GITHUB_TOKEN` (private repos only; public repos need none) | KV reference | yes (KV) |
+| `ENVIRONMENT`, `AUTH_MODE` (`dev` stub only with `ENVIRONMENT=dev`), `SCAN_LOCAL_ROOT` | `prod`, `none` | no |
 | `INGEST_CRON`, `INGEST_FIXTURE_MODE`, `SCAN_LOCAL_ROOT` | — | no |

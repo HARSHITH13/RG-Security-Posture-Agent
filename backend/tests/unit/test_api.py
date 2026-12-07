@@ -64,9 +64,11 @@ def test_scan_request_is_strictly_validated_without_echo(client: TestClient) -> 
     assert {e["loc"] for e in res.json()["errors"]} >= {"body.kind", "body.extra"}
 
 
-def test_remote_source_kinds_not_available_yet(client: TestClient) -> None:
+def test_remote_source_refs_are_allowlisted(client: TestClient) -> None:
     client.app.dependency_overrides[get_context] = lambda: _ctx("Scanner")  # type: ignore[attr-defined]
-    assert client.post("/api/scan", json={"kind": "github", "ref": "org/repo"}).status_code == 501
+    for kind, ref in (("github", "https://evil.example.com/org/repo"), ("github", "org/../repo"),
+                      ("azure", "https://attacker.example/org/p/_git/r"), ("github", "a/b/c")):
+        assert client.post("/api/scan", json={"kind": kind, "ref": ref}).status_code == 422
 
 
 def test_local_source_path_guard(tmp_path: Path) -> None:

@@ -17,6 +17,8 @@ from app.db import queries, repo
 from app.db.session import scoped
 from app.services import jobs
 from app.services.dispatch import Dispatcher
+from app.services.job_messages import IngestJob, ScanJob
+from app.services.sources import SourceError, resolve_local_path
 
 router = APIRouter(prefix="/api", tags=["jobs"])
 
@@ -37,27 +39,28 @@ def _dispatcher(request: Request) -> Dispatcher:
 
 def resolve_local_source(root: Path | None, ref: str) -> Path:
     """Resolve ``ref`` inside the allowlisted local root (path traversal and symlink escapes are rejected)."""
-    if root is None:
-        raise HTTPException(status_code=403, detail="Local sources are disabled")
-    base = root.resolve()
-    candidate = Path(ref)
-    target = (candidate if candidate.is_absolute() else base / candidate).resolve()
-    if not target.is_relative_to(base):
-        raise HTTPException(status_code=422, detail="Source path is outside the allowed root")
-    if not target.exists():
-        raise HTTPException(status_code=422, detail="Source not found")
-    return target
+    try:
+        return resolve_local_path(root, ref)
+    except SourceError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 
 
 @router.post("/scan", response_model=ScanAccepted, status_code=202)
 def start_scan(body: ScanRequest, ctx: Scanner, settings: Annotated[Settings, Depends(_settings)],
                dispatcher: Annotated[Dispatcher, Depends(_dispatcher)]) -> ScanAccepted:
-    if body.kind != "local":
-        raise HTTPException(status_code=501, detail="This source kind is not available yet")
-    path = resolve_local_source(settings.scan_local_root, body.ref)
+    if body.kind == "local":
+        ref = resolve_local_source(settings.scan_local_root, body.ref).as_posix()
+    else:
+        from app.adapters.repo_fetch import normalize_ref
+
+        try:
+            ref = normalize_ref(body.kind, body.ref)
+        except SourceError as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     rg_ids = list(ctx.rg_ids)
-    scan_id = jobs.queue_scan(ctx.tenant_id, rg_ids, ctx.oid, "local", path.as_posix(), ctx.actor_type)
-    dispatcher.submit("scan", jobs.run_local_scan, scan_id, path, ctx.tenant_id, rg_ids, ctx.oid, settings=settings)
+    scan_id = jobs.queue_scan(ctx.tenant_id, rg_ids, ctx.oid, body.kind, ref, ctx.actor_type)
+    dispatcher.submit(ScanJob(scan_id=scan_id, tenant_id=ctx.tenant_id, rg_ids=rg_ids, actor_oid=ctx.oid,
+                              kind=body.kind, ref=ref, branch=body.branch))
     return ScanAccepted(scan_id=str(scan_id))
 
 
@@ -90,7 +93,7 @@ def start_ingest(ctx: Scanner, settings: Annotated[Settings, Depends(_settings)]
     with scoped("app", ctx.tenant_id, list(ctx.rg_ids)) as conn:
         repo.write_audit(conn, ctx.tenant_id, ctx.oid, ctx.actor_type, "ingest_requested", run_key, "accepted",
                          list(ctx.rg_ids))
-    dispatcher.submit("ingest", jobs.ingest_job, run_key, settings, run_id)
+    dispatcher.submit(IngestJob(run_key=run_key, run_id=run_id))
     return IngestAccepted(run_id=str(run_id))
 
 

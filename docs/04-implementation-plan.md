@@ -106,6 +106,17 @@ The brief notes that the launch track needs 36–48 h, or two phases with graph 
 | 0.5 Spike go/no-go notes not written | Before Phase 3 (`docs/spikes.md`) |
 | 0.6 Sandbox deploy of the empty app not verified | Early in Phase 2: run `scripts/deploy.ps1` against the sandbox |
 
+**Status (2026-12-07, later):** Phase 2 tasks 2.1–2.8 are implemented and verified locally (Demo 2): REST API with the
+dev auth stub, live SPA, Storage-queue dispatch with Functions workers (`scan_worker`, `ingest_worker`, `match_worker`,
+`ingest_daily`), GitHub / Azure DevOps archive fetch, SDC LLM Gateway + LLM classifier, chat with citation validator
+and human-confirmed drafts (Azure Boards via PAT, stub when not configured). Deviations from the plan:
+
+- 2.3: the worker fetches the repository archive itself into a temp directory and deletes it after the scan. There
+  is no blob staging, so customer code never lands in storage.
+- 2.8: Azure Boards uses a PAT until Phase 3 provides the user's delegated token. CSRF on confirm is an interim
+  custom-header check until the Phase 3 session-bound token.
+- Still open: 0.5 spike notes, 0.6 sandbox deploy.
+
 ### Phase 2 — API, dashboard and copilot (H14–H24)
 | # | Task | WS | Depends |
 |---|------|----|---------|

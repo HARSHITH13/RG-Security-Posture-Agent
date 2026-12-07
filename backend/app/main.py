@@ -16,7 +16,7 @@ from app.api.context import validate_auth_settings
 from app.api.schemas import Health
 from app.core.config import Settings, get_settings
 from app.observability.logging import configure_logging, get_logger
-from app.services.dispatch import Dispatcher, LocalDispatcher
+from app.services.dispatch import Dispatcher, make_dispatcher
 
 log = get_logger(__name__)
 
@@ -41,7 +41,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         lifespan=lifespan,
     )
     app.state.settings = settings
-    app.state.dispatcher = dispatcher or LocalDispatcher()
+    app.state.dispatcher = dispatcher or make_dispatcher(settings)
     app.state.llm = llm or LlmGateway(settings)
     app.state.boards = boards or make_boards(settings)
     errors.install(app, hsts=settings.environment != "dev")

@@ -83,6 +83,43 @@ In the dashboard use **Scan** with kind `local` and ref `sample-repo` (paths mus
 API contract: `uv run rgsec openapi` writes `backend/openapi.json`; `npm run gen:api` regenerates
 `frontend/src/api/schema.gen.ts`. A unit test fails when the committed contract drifts from the code.
 
+### Copilot chat (SDC LLM Gateway)
+
+Add `RGSEC_LLM_API_KEY=<key>` to `.env` (never commit it; Key Vault in Azure). Optional: `RGSEC_LLM_CLASSIFY_MODEL`
+(default `gpt-5-mini`), `RGSEC_LLM_CHAT_MODEL` (default `gpt-5.4`). Without a key the product still works: slash
+commands are deterministic, free text falls back to the rule-based top-risks answer, and advisories keep their rule
+classification. Every LLM call is logged in `llm_call` (model, prompt version, tokens, estimated cost; never the prompt
+text) and stops at the monthly budget in `backend/config/llm.yaml`.
+
+Chat commands: `/summarize-posture`, `/top-risks`, `/zero-days`, `/todays-advisories`, `/findings [APP|DEP|CFG|module]`,
+`/draft-ticket`. Answers cite only ids returned by the tools; anything else is dropped by the citation validator.
+**Create draft ticket** saves a draft; **Create ticket** (Scanner role) sends it to Azure Boards when
+`RGSEC_ADO_ORG`, `RGSEC_ADO_PROJECT` and `RGSEC_ADO_PAT` are set, otherwise it records a `stub-ado:` reference.
+
+### Remote sources
+
+Scan kind `github` accepts `owner/repo` or `https://github.com/owner/repo` (public repos need no token;
+`RGSEC_GITHUB_TOKEN` for private ones). Kind `azure` accepts `https://dev.azure.com/org/project/_git/repo` and uses
+`RGSEC_ADO_PAT` (Code: Read). Only github.com / dev.azure.com hosts are fetched; the archive is streamed to a temp
+directory, size-capped, scanned and deleted. Code is never stored.
+
+### Queue workers (Azure Functions)
+
+By default jobs run in-process. To run them through Storage queues and the Functions workers (as in Azure):
+
+```powershell
+Copy-Item backend\functions\local.settings.example.json backend\functions\local.settings.json   # gitignored
+cd backend\functions; ..\.venv\Scripts\Activate.ps1; func start                                    # needs Azurite
+# API in queue mode (second terminal)
+cd backend; $env:RGSEC_DISPATCH_MODE='queue'; $env:RGSEC_STORAGE_CONNECTION='UseDevelopmentStorage=true'
+uv run uvicorn app.main:app --port 8000
+```
+
+Workers: `scan_worker` (`scan-jobs`), `ingest_worker` (`ingest-jobs`), `match_worker` (`match-jobs`) and the
+`ingest_daily` timer (05:30 UTC). Queue messages carry ids only and are validated strictly; failed messages are
+retried 3 times, then moved to the poison queue. In Azure the API and workers use `RGSEC_STORAGE_ACCOUNT_URL` with
+Managed Identity instead of a connection string.
+
 ## Tests and gates
 
 ```powershell
