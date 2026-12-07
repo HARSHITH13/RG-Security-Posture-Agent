@@ -142,5 +142,16 @@ def posture_cmd(
         typer.echo(f"{module:22} " + " ".join(f"{v:>8}" for v in row))
 
 
+@app.command("openapi")
+def openapi_cmd(
+    out: Path = typer.Option(Path(__file__).resolve().parents[2] / "openapi.json", help="Output file"),
+) -> None:
+    """Export the REST API contract (openapi.json) used to generate the SPA types."""
+    from app.api.openapi_export import render_openapi
+
+    out.write_text(render_openapi(), encoding="utf-8")
+    typer.echo(f"wrote {out}")
+
+
 if __name__ == "__main__":
     app()

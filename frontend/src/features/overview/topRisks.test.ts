@@ -3,6 +3,7 @@ import type { Finding, Match } from '../../api/types';
 import { topRisks } from './OverviewPage';
 
 const finding = (over: Partial<Finding>): Finding => ({
+  id: 'f1',
   status: 'open',
   rule_id: 'APP-001',
   area: 'APP',
@@ -20,6 +21,7 @@ const finding = (over: Partial<Finding>): Finding => ({
 });
 
 const match = (over: Partial<Match>): Match => ({
+  id: 'm1',
   component: 'lib',
   version: '1.0.0',
   module: 'web-ui',

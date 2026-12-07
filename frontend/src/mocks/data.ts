@@ -50,6 +50,7 @@ const f = (
 ): Finding => {
   const [file, line] = fileLine.split(':');
   return {
+    id: `f-${rule_id}-${fileLine}`,
     status,
     rule_id,
     area,
@@ -98,10 +99,10 @@ const advRef = (i: number) => {
 };
 
 export const sampleMatches: Match[] = [
-  { component: 'example-web-framework', version: '4.1.0', module: 'edge-gateway', resource: 'app-gateway-dev', advisory: advRef(0), cves: ['CVE-2026-00001'], is_zero_day: true, confidence: 'high', verdict: 'affected', reason: 'Version 4.1.0 is below fixed version 4.1.7', kind: 'advisory_match' },
-  { component: 'example-logging-lib', version: '2.14.1', module: 'web-ui', resource: 'app-web-dev', advisory: advRef(1), cves: ['CVE-2026-00002'], is_zero_day: true, confidence: 'high', verdict: 'affected', reason: 'Named with npm context; below fixed version 2.17.1', kind: 'advisory_match' },
-  { component: 'postgresql', version: '15.4', module: 'data-layer', resource: 'db-rgplus-dev', advisory: advRef(3), cves: ['CVE-2026-00003'], is_zero_day: false, confidence: 'medium', verdict: 'unknown', reason: 'Named in report; fixed version not stated, verify', kind: 'advisory_match' },
-  { component: 'example-json-lib', version: null, module: 'billing-api', resource: null, advisory: advRef(4), cves: ['CVE-2026-00004'], is_zero_day: false, confidence: 'medium', verdict: 'unknown', reason: 'Named in report; version unknown, verify', kind: 'advisory_match' },
+  { id: 'm-1', component: 'example-web-framework', version: '4.1.0', module: 'edge-gateway', resource: 'app-gateway-dev', advisory: advRef(0), cves: ['CVE-2026-00001'], is_zero_day: true, confidence: 'high', verdict: 'affected', reason: 'Version 4.1.0 is below fixed version 4.1.7', kind: 'advisory_match' },
+  { id: 'm-2', component: 'example-logging-lib', version: '2.14.1', module: 'web-ui', resource: 'app-web-dev', advisory: advRef(1), cves: ['CVE-2026-00002'], is_zero_day: true, confidence: 'high', verdict: 'affected', reason: 'Named with npm context; below fixed version 2.17.1', kind: 'advisory_match' },
+  { id: 'm-3', component: 'postgresql', version: '15.4', module: 'data-layer', resource: 'db-rgplus-dev', advisory: advRef(3), cves: ['CVE-2026-00003'], is_zero_day: false, confidence: 'medium', verdict: 'unknown', reason: 'Named in report; fixed version not stated, verify', kind: 'advisory_match' },
+  { id: 'm-4', component: 'example-json-lib', version: null, module: 'billing-api', resource: null, advisory: advRef(4), cves: ['CVE-2026-00004'], is_zero_day: false, confidence: 'medium', verdict: 'unknown', reason: 'Named in report; version unknown, verify', kind: 'advisory_match' },
 ];
 
 const openFindings = sampleFindings.filter((x) => (x.status ?? 'open') === 'open');

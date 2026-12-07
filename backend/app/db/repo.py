@@ -108,10 +108,16 @@ def upsert_repository(conn: Connection, tenant_id: UUID, source_id: UUID, name: 
         {"t": tenant_id, "s": source_id, "n": name, "rgs": rg_ids}).scalar_one()
 
 
-def start_scan_run(conn: Connection, tenant_id: UUID, source_id: UUID, actor_oid: str) -> UUID:
+def start_scan_run(conn: Connection, tenant_id: UUID, source_id: UUID, actor_oid: str, status: str = "running") -> UUID:
     return conn.execute(text(
-        "INSERT INTO scan_run (tenant_id, code_source_id, status, triggered_by_oid) VALUES (:t, :s, 'running', :o) "
-        "RETURNING id"), {"t": tenant_id, "s": source_id, "o": actor_oid}).scalar_one()
+        "INSERT INTO scan_run (tenant_id, code_source_id, status, triggered_by_oid) VALUES (:t, :s, :st, :o) "
+        "RETURNING id"), {"t": tenant_id, "s": source_id, "st": status, "o": actor_oid}).scalar_one()
+
+
+def mark_scan_running(conn: Connection, scan_id: UUID) -> UUID:
+    """Move a queued scan to running and return its code source id."""
+    return conn.execute(text("UPDATE scan_run SET status = 'running', started_at = now(), updated_at = now() "
+                             "WHERE id = :id RETURNING code_source_id"), {"id": scan_id}).scalar_one()
 
 
 def finish_scan_run(conn: Connection, scan_id: UUID, status: str, stats: dict[str, Any],

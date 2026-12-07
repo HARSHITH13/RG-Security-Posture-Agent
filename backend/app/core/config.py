@@ -42,6 +42,21 @@ class Settings(BaseSettings):
     semgrep_docker_image: str = "semgrep/semgrep:1.187.0"
     semgrep_timeout_s: int = 600
 
+    # API. Secure defaults: production environment and no authentication backend => every /api call is 401.
+    # ``auth_mode=dev`` is the documented Phase 2 stub (one fixed local user) and is refused outside ``environment=dev``.
+    # Phase 3 adds ``auth_mode=entra`` (BFF session / bearer).
+    environment: str = Field(default="prod", pattern="^(dev|test|prod)$")
+    auth_mode: str = Field(default="none", pattern="^(none|dev)$")
+    dev_tenant: str = "rgplus-dev"
+    dev_subscription: str = "/subscriptions/00000000-0000-0000-0000-000000000001"
+    dev_rgs: list[str] = ["rg-local"]
+    dev_roles: list[str] = ["Viewer", "Scanner"]
+    dev_user_name: str = "Local Developer"
+    dev_user_upn: str = "developer@localhost"
+    # Local-path scans are disabled unless an allowlisted root is configured (threat model T5).
+    scan_local_root: Path | None = None
+    ingest_manual_min_interval_s: int = Field(default=900, ge=0)
+
     def database_url(self) -> str:
         from sqlalchemy.engine import URL
 

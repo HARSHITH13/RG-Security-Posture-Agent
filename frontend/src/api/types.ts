@@ -1,118 +1,34 @@
-// Response shapes from docs/03-detailed-design.md section 3 (API contract).
+// REST shapes are generated from the backend contract (backend/openapi.json -> schema.gen.ts via `npm run gen:api`).
+// Graph and chat shapes stay hand-written until their endpoints exist (Phase 3 / task 2.6).
+import type { components } from './schema.gen';
 
-export type AreaKey = 'APP' | 'DEP' | 'CFG' | 'THREAT';
-export type CellStatus = 'ok' | 'risk' | 'gap' | 'na';
-export type Readiness = 'At risk' | 'Watch' | 'Healthy';
-export type Severity = 'critical' | 'high' | 'medium' | 'low';
-export type Confidence = 'high' | 'medium' | 'low';
-export type Verdict = 'affected' | 'not_affected' | 'unknown';
+type Schemas = components['schemas'];
 
-/** GET /api/me */
-export interface Me {
-  name: string;
-  upn: string;
-  tenant_id: string;
-  roles: string[];
-}
+export type Me = Schemas['Me'];
+export type HeatmapCell = Schemas['HeatmapCell'];
+export type HeatmapArea = Schemas['HeatmapArea'];
+export type OverviewSummary = Schemas['OverviewSummary'];
+export type ScanInfo = Schemas['ScanInfo'];
+export type IngestHealth = Schemas['IngestHealth'];
+export type Overview = Schemas['Overview'];
+export type Finding = Schemas['Finding'];
+export type Advisory = Schemas['Advisory'];
+export type MatchAdvisoryRef = Schemas['MatchAdvisoryRef'];
+export type Match = Schemas['Match'];
+export type ScanRequest = Schemas['ScanRequest'];
+export type ScanAccepted = Schemas['ScanAccepted'];
+export type ScanStatus = Schemas['ScanStatus'];
+export type IngestAccepted = Schemas['IngestAccepted'];
+export type IngestRun = Schemas['IngestRun'];
 
-export interface HeatmapCell {
-  module: string;
-  status: CellStatus;
-  score: number;
-  count: number;
-}
-
-export interface HeatmapArea {
-  key: AreaKey;
-  name: string;
-  desc: string;
-  cells: HeatmapCell[];
-}
-
-export interface OverviewSummary {
-  open_findings: number;
-  advisories_today: number;
-  zero_day_matches: number;
-  components: number;
-}
-
-export interface ScanInfo {
-  target: string;
-  scanned_at: string;
-}
-
-export interface IngestHealth {
-  status: 'ok' | 'stale' | 'failed';
-  last_success_at: string | null;
-  last_error: string | null;
-}
-
-/** GET /api/overview */
-export interface Overview {
-  score: number;
-  readiness: Readiness;
-  modules: string[];
-  areas: HeatmapArea[];
-  summary: OverviewSummary;
-  scan: ScanInfo | null;
-  ingest_health: IngestHealth;
-}
-
-export type FindingStatus = 'open' | 'fixed' | 'suppressed';
-
-/** GET /api/findings item */
-export interface Finding {
-  /** Lifecycle status (the API filters on `?status`); treated as `open` when absent. */
-  status?: FindingStatus;
-  rule_id: string;
-  area: AreaKey;
-  module: string;
-  severity: Severity;
-  confidence: Confidence;
-  title: string;
-  file: string;
-  line: number | null;
-  snippet: string | null;
-  owasp: string | null;
-  st011: string | null;
-  first_seen: string;
-}
-
-/** GET /api/advisories item */
-export interface Advisory {
-  id: string;
-  title: string;
-  url: string;
-  source_attribution: string;
-  cves: string[];
-  owasp: string | null;
-  is_zero_day: boolean;
-  actively_exploited: boolean;
-  severity: Severity | null;
-  first_seen: string;
-  summary: string;
-}
-
-export interface MatchAdvisoryRef {
-  id: string;
-  title: string;
-  url: string;
-}
-
-/** GET /api/matches item */
-export interface Match {
-  component: string;
-  version: string | null;
-  module: string;
-  resource: string | null;
-  advisory: MatchAdvisoryRef;
-  cves: string[];
-  is_zero_day: boolean;
-  confidence: Confidence;
-  verdict: Verdict;
-  reason: string;
-  kind: 'advisory_match';
-}
+export type AreaKey = HeatmapArea['key'];
+export type CellStatus = HeatmapCell['status'];
+export type Readiness = Overview['readiness'];
+export type Severity = Finding['severity'];
+export type Confidence = Finding['confidence'];
+export type Verdict = Match['verdict'];
+export type FindingStatus = Finding['status'];
+export type SourceKind = ScanRequest['kind'];
 
 export type GraphNodeType =
   | 'advisory'
@@ -153,23 +69,6 @@ export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
   paths: string[][];
-}
-
-export type SourceKind = 'local' | 'github' | 'azure';
-
-/** POST /api/scan */
-export interface ScanRequest {
-  kind: SourceKind;
-  ref: string;
-  branch?: string;
-}
-export interface ScanAccepted {
-  scan_id: string;
-}
-
-/** POST /api/ingest */
-export interface IngestAccepted {
-  run_id: string;
 }
 
 export interface ChatTurn {

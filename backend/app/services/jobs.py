@@ -33,38 +33,57 @@ class ScanOutcome:
     matching: dict[str, int] = field(default_factory=dict)
 
 
+def queue_scan(tenant_id: UUID, rg_ids: list[UUID], actor_oid: str, kind: str, ref: str,
+               actor_type: str = "user") -> UUID:
+    """Register the code source and a queued scan run. The scan itself runs in a worker."""
+    with scoped("app", tenant_id, rg_ids) as conn:
+        source_id = repo.upsert_code_source(conn, tenant_id, kind, ref, rg_ids, actor_oid)
+        scan_id = repo.start_scan_run(conn, tenant_id, source_id, actor_oid, status="queued")
+        repo.write_audit(conn, tenant_id, actor_oid, actor_type, "scan_requested", str(scan_id), "accepted", rg_ids,
+                         {"kind": kind, "ref": ref})
+    return scan_id
+
+
 def scan_local(path: Path, tenant_id: UUID, rg_ids: list[UUID], actor_oid: str, *, full: bool = False,
                settings: Settings | None = None) -> ScanOutcome:
     """Scan a local directory or archive, persist results and re-match the tenant's inventory."""
-    settings = settings or get_settings()
     path = path.resolve()
-    tmpdir: Path | None = None
-    if path.is_file():
-        tmpdir = Path(tempfile.mkdtemp(prefix="rgsec-src-"))
-        root = extract_archive(path, tmpdir)
-    elif path.is_dir():
-        root = path
-    else:
+    if not path.exists():
         raise FileNotFoundError("scan target not found")
+    scan_id = queue_scan(tenant_id, rg_ids, actor_oid, "local", path.as_posix())
+    return run_local_scan(scan_id, path, tenant_id, rg_ids, actor_oid, full=full, settings=settings)
+
+
+def run_local_scan(scan_id: UUID, path: Path, tenant_id: UUID, rg_ids: list[UUID], actor_oid: str, *,
+                   full: bool = False, settings: Settings | None = None) -> ScanOutcome:
+    """Run a queued scan of a local directory or archive (worker side)."""
+    settings = settings or get_settings()
+    tmpdir: Path | None = None
+    with scoped("app", tenant_id, rg_ids) as conn:
+        source_id = repo.mark_scan_running(conn, scan_id)
     try:
+        if path.is_file():
+            tmpdir = Path(tempfile.mkdtemp(prefix="rgsec-src-"))
+            root = extract_archive(path, tmpdir)
+        elif path.is_dir():
+            root = path
+        else:
+            raise FileNotFoundError("scan target not found")
         with scoped("app", tenant_id, rg_ids) as conn:
-            source_id = repo.upsert_code_source(conn, tenant_id, "local", path.as_posix(), rg_ids, actor_oid)
             repo_id = repo.upsert_repository(conn, tenant_id, source_id, path.stem, rg_ids)
-            scan_id = repo.start_scan_run(conn, tenant_id, source_id, actor_oid)
             prev = None if full else repo.previous_hashes(conn, repo_id)
             suppressed = repo.active_suppressions(conn)
-        try:
-            result = scan(root, settings=settings, previous_hashes=prev, suppressed_fingerprints=suppressed)
-        except Exception as exc:
-            with scoped("app", tenant_id, rg_ids) as conn:
-                repo.finish_scan_run(conn, scan_id, "failed", {}, type(exc).__name__)
-                repo.write_audit(conn, tenant_id, actor_oid, "user", "scan", str(source_id), "failed", rg_ids)
-            raise
+        result = scan(root, settings=settings, previous_hashes=prev, suppressed_fingerprints=suppressed)
         with scoped("app", tenant_id, rg_ids) as conn:
             persisted = repo.persist_scan(conn, tenant_id, repo_id, scan_id, result, rg_ids)
             repo.finish_scan_run(conn, scan_id, "succeeded", {**result.stats, **persisted})
             repo.write_audit(conn, tenant_id, actor_oid, "user", "scan", str(source_id), "succeeded", rg_ids,
                              {"source": path.name, "full": full})
+    except Exception as exc:
+        with scoped("app", tenant_id, rg_ids) as conn:
+            repo.finish_scan_run(conn, scan_id, "failed", {}, type(exc).__name__)
+            repo.write_audit(conn, tenant_id, actor_oid, "user", "scan", str(source_id), "failed", rg_ids)
+        raise
     finally:
         if tmpdir is not None:
             shutil.rmtree(tmpdir, ignore_errors=True)
@@ -80,12 +99,17 @@ class IngestJobOutcome:
     stats: dict[str, Any]
 
 
-def ingest_job(run_key: str | None = None, settings: Settings | None = None) -> IngestJobOutcome:
-    """Idempotent ingest run keyed by ``run_key`` (default: today's UTC date)."""
+def ingest_job(run_key: str | None = None, settings: Settings | None = None,
+               run_id: UUID | None = None) -> IngestJobOutcome:
+    """Idempotent ingest run keyed by ``run_key`` (default: today's UTC date).
+
+    ``run_id`` is passed when the API already registered the run (so it could return the id with 202).
+    """
     settings = settings or get_settings()
     run_key = run_key or datetime.now(UTC).strftime("%Y-%m-%d")
     with scoped("ingest") as conn:
-        run_id = repo.start_ingest_run(conn, run_key)
+        if run_id is None:
+            run_id = repo.start_ingest_run(conn, run_key)
         etag, last_modified = repo.feed_validators(conn)
     if run_id is None:
         return IngestJobOutcome(run_key, "skipped", None, {"reason": "run already succeeded"})

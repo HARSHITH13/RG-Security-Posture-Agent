@@ -61,6 +61,28 @@ idempotent per run key (default: the UTC date).
 
 Frontend (mock data): `cd frontend; npm install; npm run dev:mock`.
 
+## Demo 2: API + live dashboard (Phase 2)
+
+```powershell
+# Local-only dev settings (appended to the gitignored .env). The dev auth stub is one fixed local user and is
+# refused unless RGSEC_ENVIRONMENT=dev. Without it every /api call returns 401 (Entra sign-in arrives in Phase 3).
+@"
+RGSEC_ENVIRONMENT=dev
+RGSEC_AUTH_MODE=dev
+RGSEC_SCAN_LOCAL_ROOT=$((Resolve-Path samples).Path)
+RGSEC_INGEST_FIXTURE_MODE=true
+"@ | Add-Content -Encoding ascii .env
+
+cd backend; uv run uvicorn app.main:app --port 8000      # API on http://localhost:8000 (/healthz, /api/openapi.json)
+cd frontend; npm run dev                                 # SPA on http://localhost:5173, proxies /api to :8000
+```
+
+In the dashboard use **Scan** with kind `local` and ref `sample-repo` (paths must stay inside
+`RGSEC_SCAN_LOCAL_ROOT`), then **Ingest**. Manual ingest is limited to one run per 15 minutes.
+
+API contract: `uv run rgsec openapi` writes `backend/openapi.json`; `npm run gen:api` regenerates
+`frontend/src/api/schema.gen.ts`. A unit test fails when the committed contract drifts from the code.
+
 ## Tests and gates
 
 ```powershell
