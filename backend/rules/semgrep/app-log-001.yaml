@@ -1,0 +1,44 @@
+rules:
+  - id: APP-LOG-001.python
+    languages: [python]
+    severity: INFO
+    message: Exception is silently swallowed.
+    metadata: {rgsec_rule: APP-LOG-001}
+    pattern-either:
+      - pattern: |
+          try:
+            ...
+          except:
+            pass
+      - pattern: |
+          try:
+            ...
+          except $E:
+            pass
+      - pattern: |
+          try:
+            ...
+          except $E as $V:
+            pass
+  - id: APP-LOG-001.js
+    languages: [javascript, typescript]
+    severity: INFO
+    message: Exception is silently swallowed (empty catch block).
+    metadata: {rgsec_rule: APP-LOG-001}
+    pattern-either:
+      - pattern: try { ... } catch ($E) {}
+      - pattern: try { ... } catch {}
+  - id: APP-LOG-001.java
+    languages: [java]
+    severity: INFO
+    message: Exception is silently swallowed (empty catch block).
+    metadata: {rgsec_rule: APP-LOG-001}
+    pattern: try { ... } catch ($T $E) {}
+  - id: APP-LOG-001.csharp
+    languages: [csharp]
+    severity: INFO
+    message: Exception is silently swallowed (empty catch block).
+    metadata: {rgsec_rule: APP-LOG-001}
+    pattern-either:
+      - pattern: try { ... } catch ($T $E) {}
+      - pattern: try { ... } catch {}

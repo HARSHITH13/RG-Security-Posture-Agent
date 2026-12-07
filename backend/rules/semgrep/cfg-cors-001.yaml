@@ -1,0 +1,25 @@
+rules:
+  - id: CFG-CORS-001.python
+    languages: [python]
+    severity: WARNING
+    message: CORS allows any origin.
+    metadata: {rgsec_rule: CFG-CORS-001}
+    pattern-either:
+      - pattern: CORS($APP)
+      - pattern: flask_cors.CORS($APP)
+      - pattern: CORS($APP, ..., origins="*", ...)
+      - pattern: 'CORS($APP, ..., resources={..., $K: {..., "origins": "*", ...}, ...}, ...)'
+      - pattern: $APP.add_middleware($MW, ..., allow_origins=["*"], ...)
+      - pattern: '$RESP.headers["Access-Control-Allow-Origin"] = "*"'
+  - id: CFG-CORS-001.js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: CORS allows any origin.
+    metadata: {rgsec_rule: CFG-CORS-001}
+    pattern-either:
+      - pattern: $APP.use(cors())
+      - pattern: 'cors({..., origin: "*", ...})'
+      - pattern: 'cors({..., origin: true, ..., credentials: true, ...})'
+      - pattern: $RES.header("Access-Control-Allow-Origin", "*")
+      - pattern: $RES.setHeader("Access-Control-Allow-Origin", "*")
+      - pattern: $RES.set("Access-Control-Allow-Origin", "*")

@@ -1,0 +1,15 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Terraform variable references, Key Vault references, build output and intentionally vulnerable test data"
+regexes = ['''\$\{var\.[A-Za-z0-9_]+\}''', '''@Microsoft\.KeyVault\(''']
+paths = [
+  '''(^|/)samples/sample-repo/''',
+  '''(^|/)backend/tests/rules/fixtures/''',
+  '''(^|/)backend/tests/unit/test_(analyzers|redaction)\.py$''',
+  '''(^|/)node_modules/''',
+  '''(^|/)frontend/dist/''',
+  '''(^|/)\.venv/''',
+  '''(^|/)\.env$''',
+]

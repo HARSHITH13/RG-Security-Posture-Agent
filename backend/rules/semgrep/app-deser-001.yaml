@@ -1,0 +1,49 @@
+rules:
+  - id: APP-DESER-001.python
+    languages: [python]
+    severity: ERROR
+    message: Unsafe deserialisation (pickle / yaml.load without a safe loader / marshal).
+    metadata: {rgsec_rule: APP-DESER-001}
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: cPickle.loads(...)
+      - pattern: dill.loads(...)
+      - pattern: marshal.loads(...)
+      - pattern: yaml.unsafe_load(...)
+      - patterns:
+          - pattern: yaml.load(...)
+          - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=SafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+          - pattern-not: yaml.load(..., Loader=CSafeLoader, ...)
+  - id: APP-DESER-001.java
+    languages: [java]
+    severity: ERROR
+    message: Java native deserialisation of a stream (ObjectInputStream / XMLDecoder).
+    metadata: {rgsec_rule: APP-DESER-001}
+    pattern-either:
+      - pattern: new ObjectInputStream(...)
+      - pattern: new java.io.ObjectInputStream(...)
+      - pattern: new XMLDecoder(...)
+  - id: APP-DESER-001.csharp
+    languages: [csharp]
+    severity: ERROR
+    message: BinaryFormatter / NetDataContractSerializer deserialisation.
+    metadata: {rgsec_rule: APP-DESER-001}
+    pattern-either:
+      - pattern: new BinaryFormatter()
+      - pattern: new NetDataContractSerializer()
+      - pattern: new LosFormatter()
+  - id: APP-DESER-001.js
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: node-serialize unserialize() executes functions embedded in the payload.
+    metadata: {rgsec_rule: APP-DESER-001}
+    pattern-either:
+      - pattern: require('node-serialize').unserialize(...)
+      - patterns:
+          - pattern-inside: |
+              $S = require('node-serialize');
+              ...
+          - pattern: $S.unserialize(...)

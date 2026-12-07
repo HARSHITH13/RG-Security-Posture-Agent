@@ -1,0 +1,33 @@
+# Local development stack. Credentials here are local-only development defaults supplied via
+# environment variables; production uses Managed Identity (no passwords).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: rgsec
+      POSTGRES_USER: ${RGSEC_PG_OWNER_USER:-rgsec_owner}
+      POSTGRES_PASSWORD: ${RGSEC_PG_OWNER_PASSWORD:?set RGSEC_PG_OWNER_PASSWORD (see README)}
+    ports:
+      - "127.0.0.1:${RGSEC_PG_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d rgsec"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.33.0
+    command: azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0 --skipApiVersionCheck
+    ports:
+      - "127.0.0.1:10000:10000"
+      - "127.0.0.1:10001:10001"
+      - "127.0.0.1:10002:10002"
+
+volumes:
+  pgdata:

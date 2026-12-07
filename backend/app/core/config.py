@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from uuid import UUID
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+SYSTEM_TENANT = UUID("00000000-0000-0000-0000-000000000000")
+
+
+class Settings(BaseSettings):
+    """12-factor settings. Secrets are only ever provided via environment / Key Vault references."""
+
+    model_config = SettingsConfigDict(env_prefix="RGSEC_", extra="ignore",
+                                      env_file=(BACKEND_ROOT.parent / ".env", BACKEND_ROOT / ".env"))
+
+    pg_host: str = "127.0.0.1"
+    pg_port: int = 5432
+    pg_db: str = "rgsec"
+    pg_owner_user: str = "rgsec_owner"
+    pg_owner_password: SecretStr | None = None
+    pg_sslmode: str = "prefer"
+
+    ingest_fixture_mode: bool = False
+    feed_url: str = "https://feeds.feedburner.com/TheHackersNews"
+    http_timeout_s: float = 20.0
+    user_agent: str = "rgsec/0.1 (+security-posture-agent; contact: security@example.invalid)"
+
+    rules_dir: Path = BACKEND_ROOT / "rules"
+    fixtures_dir: Path = BACKEND_ROOT / "fixtures"
+    scoring_config: Path = BACKEND_ROOT / "config" / "scoring.yaml"
+
+    max_archive_bytes: int = Field(default=500 * 1024 * 1024, ge=1)
+    max_extracted_bytes: int = Field(default=2 * 1024 * 1024 * 1024, ge=1)
+    max_archive_members: int = Field(default=200_000, ge=1)
+    max_file_scan_bytes: int = Field(default=2 * 1024 * 1024, ge=1)
+
+    semgrep_mode: str = Field(default="auto", pattern="^(auto|native|docker|off)$")
+    semgrep_docker_image: str = "semgrep/semgrep:1.187.0"
+    semgrep_timeout_s: int = 600
+
+    def database_url(self) -> str:
+        from sqlalchemy.engine import URL
+
+        password = self.pg_owner_password.get_secret_value() if self.pg_owner_password else None
+        return URL.create(
+            "postgresql+psycopg",
+            username=self.pg_owner_user,
+            password=password,
+            host=self.pg_host,
+            port=self.pg_port,
+            database=self.pg_db,
+            query={"sslmode": self.pg_sslmode},
+        ).render_as_string(hide_password=False)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

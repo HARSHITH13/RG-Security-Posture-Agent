@@ -1,0 +1,35 @@
+rules:
+  - id: APP-SESS-001.python
+    languages: [python]
+    severity: WARNING
+    message: Cookie is set without both secure=True and httponly=True.
+    metadata: {rgsec_rule: APP-SESS-001}
+    patterns:
+      - pattern: $RESP.set_cookie(...)
+      - pattern-not: $RESP.set_cookie(..., secure=True, ..., httponly=True, ...)
+      - pattern-not: $RESP.set_cookie(..., httponly=True, ..., secure=True, ...)
+  - id: APP-SESS-001.python-config
+    languages: [python]
+    severity: WARNING
+    message: Session cookie configured without Secure/HttpOnly.
+    metadata: {rgsec_rule: APP-SESS-001}
+    pattern-either:
+      - pattern: $APP.config["SESSION_COOKIE_SECURE"] = False
+      - pattern: $APP.config["SESSION_COOKIE_HTTPONLY"] = False
+      - pattern: SESSION_COOKIE_SECURE = False
+      - pattern: SESSION_COOKIE_HTTPONLY = False
+  - id: APP-SESS-001.express
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Cookie is set without both secure and httpOnly options.
+    metadata: {rgsec_rule: APP-SESS-001}
+    patterns:
+      - pattern-either:
+          - pattern: $RES.cookie($N, $V)
+          - patterns:
+              - pattern: $RES.cookie($N, $V, $OPTS)
+              - pattern-not: '$RES.cookie($N, $V, {..., httpOnly: true, ..., secure: true, ...})'
+              - pattern-not: '$RES.cookie($N, $V, {..., secure: true, ..., httpOnly: true, ...})'
+      - metavariable-regex:
+          metavariable: $RES
+          regex: ^(res|response|resp|ctx)$

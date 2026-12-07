@@ -1,0 +1,201 @@
+# RG+ rule catalog v1. ST011 ids marked null are TBD pending organiser confirmation (backlog B-02).
+# owasp: OWASP Top 10 2021 id. severity: base severity before adjustments (03-detailed-design 5.3).
+rules:
+  - id: APP-SQLI-001
+    area: APP
+    title: SQL built from string concatenation / interpolation
+    severity: high
+    owasp: A03
+    st011: ST011-4025
+    cwe: CWE-89
+    confidence: high
+    remediation: Use parameterised queries / bound parameters instead of building SQL strings.
+  - id: APP-CMDI-001
+    area: APP
+    title: OS command execution through a shell
+    severity: high
+    owasp: A03
+    st011: null
+    cwe: CWE-78
+    confidence: medium
+    remediation: Call the program with an argument list (shell=False) and validate inputs against an allowlist.
+  - id: APP-XSS-001
+    area: APP
+    title: Unescaped HTML rendering of variables
+    severity: medium
+    owasp: A03
+    st011: ST011-3020
+    cwe: CWE-79
+    confidence: medium
+    remediation: Rely on framework auto-escaping; never inject raw HTML built from variables.
+  - id: APP-SSRF-001
+    area: APP
+    title: Outbound HTTP request to a request-derived URL
+    severity: high
+    owasp: A10
+    st011: ST011-3010
+    cwe: CWE-918
+    confidence: medium
+    remediation: Validate the destination against an allowlist of hosts/schemes before making the request.
+  - id: APP-DESER-001
+    area: APP
+    title: Unsafe deserialisation
+    severity: high
+    owasp: A08
+    st011: null
+    cwe: CWE-502
+    confidence: high
+    remediation: Use data-only formats (JSON) or safe loaders (yaml.safe_load); never deserialise untrusted bytes.
+  - id: APP-AUTHZ-001
+    area: APP
+    title: Mutating endpoint without an authentication/authorisation guard
+    severity: high
+    owasp: A01
+    st011: null
+    cwe: CWE-862
+    confidence: medium
+    remediation: Require an authenticated principal and check roles server-side on every non-public endpoint.
+  - id: APP-PATH-001
+    area: APP
+    title: File access with a request-derived path
+    severity: high
+    owasp: A01
+    st011: null
+    cwe: CWE-22
+    confidence: medium
+    remediation: Normalise the path, resolve it under a fixed base directory and reject anything outside it.
+  - id: APP-SESS-001
+    area: APP
+    title: Cookie set without HttpOnly/Secure
+    severity: medium
+    owasp: A07
+    st011: ST011-5010
+    cwe: CWE-614
+    confidence: high
+    remediation: Set secure=True, httponly=True and an explicit SameSite attribute on session cookies.
+  - id: APP-ERR-001
+    area: APP
+    title: Exception details returned to the client
+    severity: medium
+    owasp: A05
+    st011: null
+    cwe: CWE-209
+    confidence: medium
+    remediation: Return a generic error with a correlation id; log the details server-side only.
+  - id: APP-LOG-001
+    area: APP
+    title: Swallowed exception
+    severity: low
+    owasp: A09
+    st011: ST011-2025
+    cwe: CWE-390
+    confidence: high
+    remediation: Handle or log the exception; never silently ignore failures.
+  - id: DEP-PIN-001
+    area: DEP
+    title: Unpinned or range dependency version
+    severity: medium
+    owasp: A06
+    st011: ST011-1045
+    cwe: CWE-1104
+    confidence: high
+    remediation: Pin exact versions and commit a lockfile.
+  - id: DEP-LOCK-001
+    area: DEP
+    title: Manifest without lockfile
+    severity: medium
+    owasp: A06
+    st011: ST011-1045
+    cwe: CWE-1104
+    confidence: high
+    remediation: Generate and commit a lockfile (package-lock.json, poetry.lock, uv.lock, packages.lock.json).
+  - id: DEP-SRC-001
+    area: DEP
+    title: Dependency from an untrusted source (git/http URL or insecure registry)
+    severity: high
+    owasp: A08
+    st011: ST011-1040
+    cwe: CWE-829
+    confidence: high
+    remediation: Install dependencies only from trusted registries over HTTPS.
+  - id: DEP-OUT-001
+    area: DEP
+    title: End-of-life runtime or component with a known vulnerability
+    severity: high
+    owasp: A06
+    st011: ST011-1045
+    cwe: CWE-1104
+    confidence: high
+    remediation: Upgrade to a supported runtime / fixed component version.
+  - id: DEP-INV-001
+    area: DEP
+    title: No versioned inventory (no manifest/SBOM) for module
+    severity: low
+    owasp: A06
+    st011: ST011-1045
+    cwe: CWE-1104
+    confidence: high
+    remediation: Declare dependencies in a manifest with a lockfile or publish an SBOM.
+  - id: CFG-SECRET-001
+    area: CFG
+    title: Hard-coded credential
+    severity: critical
+    owasp: A07
+    st011: ST011-1025
+    cwe: CWE-798
+    confidence: high
+    remediation: Move the secret to Key Vault, rotate it, and load it at runtime via managed identity.
+  - id: CFG-HASH-001
+    area: CFG
+    title: Weak cryptographic hash or cipher
+    severity: high
+    owasp: A02
+    st011: null
+    cwe: CWE-327
+    confidence: medium
+    remediation: Use bcrypt/argon2/scrypt for passwords and AES-GCM or framework crypto for encryption.
+  - id: CFG-TLS-001
+    area: CFG
+    title: TLS certificate validation disabled
+    severity: high
+    owasp: A02
+    st011: ST011-8025
+    cwe: CWE-295
+    confidence: high
+    remediation: Keep certificate validation enabled; trust a private CA explicitly if needed.
+  - id: CFG-DEBUG-001
+    area: CFG
+    title: Debug mode enabled
+    severity: medium
+    owasp: A05
+    st011: null
+    cwe: CWE-489
+    confidence: medium
+    remediation: Disable debug mode in deployed configuration; drive it from environment-specific settings.
+  - id: CFG-CORS-001
+    area: CFG
+    title: Permissive CORS policy
+    severity: medium
+    owasp: A05
+    st011: null
+    cwe: CWE-942
+    confidence: medium
+    remediation: Allowlist explicit origins; never combine wildcard origins with credentials.
+  - id: CFG-ROOT-001
+    area: CFG
+    title: Container runs as root or privileged
+    severity: medium
+    owasp: A05
+    st011: null
+    cwe: CWE-250
+    confidence: high
+    remediation: Add a non-root USER, set runAsNonRoot=true and avoid privileged containers.
+  - id: CFG-AZ-001
+    area: CFG
+    title: Insecure Azure resource configuration
+    severity: medium
+    owasp: A05
+    st011: null
+    cwe: CWE-16
+    confidence: high
+    remediation: Enforce TLS 1.2+, HTTPS-only, disable FTP and public network access on data stores.

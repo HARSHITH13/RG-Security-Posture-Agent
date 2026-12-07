@@ -1,0 +1,12 @@
+# ST011 rule ids referenced by the rule pack (id list only; the standard text is restricted).
+# Titles are short internal labels. TBD ids are tracked in backlog B-02.
+st011:
+  - {id: ST011-1025, title: "Credentials are not hard-coded"}
+  - {id: ST011-1040, title: "Dependencies from trusted sources"}
+  - {id: ST011-1045, title: "Third-party components are inventoried and kept up to date"}
+  - {id: ST011-2025, title: "Security-relevant events and failures are logged"}
+  - {id: ST011-3010, title: "Outbound requests are validated"}
+  - {id: ST011-3020, title: "Output is encoded"}
+  - {id: ST011-4025, title: "Parameterised statements for data access"}
+  - {id: ST011-5010, title: "Secure cookie attributes"}
+  - {id: ST011-8025, title: "TLS with validated certificates"}

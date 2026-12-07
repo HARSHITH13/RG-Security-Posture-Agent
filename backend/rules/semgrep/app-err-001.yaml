@@ -1,0 +1,37 @@
+rules:
+  - id: APP-ERR-001.python
+    languages: [python]
+    severity: WARNING
+    message: Exception details / stack trace are returned to the client.
+    metadata: {rgsec_rule: APP-ERR-001}
+    patterns:
+      - pattern-inside: |
+          try:
+            ...
+          except $EXC as $E:
+            ...
+      - pattern-either:
+          - pattern: return <... str($E) ...>
+          - pattern: return <... repr($E) ...>
+          - pattern: return <... f"...{$E}..." ...>
+          - pattern: return <... traceback.format_exc() ...>
+  - id: APP-ERR-001.js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Exception details / stack trace are returned to the client.
+    metadata: {rgsec_rule: APP-ERR-001}
+    pattern-either:
+      - patterns:
+          - pattern-inside: |
+              try { ... } catch ($ERR) { ... }
+          - pattern-either:
+              - pattern: $RES.send(<... $ERR ...>)
+              - pattern: $RES.json(<... $ERR ...>)
+              - pattern: $RES.status($C).send(<... $ERR ...>)
+              - pattern: $RES.status($C).json(<... $ERR ...>)
+      - patterns:
+          - pattern-inside: |
+              ($ERR, $REQ, $RES, $NEXT) => { ... }
+          - pattern-either:
+              - pattern: $RES.status($C).send(<... $ERR.stack ...>)
+              - pattern: $RES.send(<... $ERR.stack ...>)

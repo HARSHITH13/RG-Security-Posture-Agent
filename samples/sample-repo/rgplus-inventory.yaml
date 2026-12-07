@@ -1,0 +1,14 @@
+# Systems that are not discoverable from code or ARM (manual inventory).
+systems:
+  - name: payments-db
+    product: postgresql
+    vendor: postgresql
+    version: "15.4"
+    owner: data-platform
+    resource: psql-rgplus-payments
+  - name: session-cache
+    product: redis
+    vendor: redis
+    version: "7.2.4"
+    owner: platform-team
+    resource: redis-rgplus-sessions

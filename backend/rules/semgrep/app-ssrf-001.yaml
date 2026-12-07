@@ -1,0 +1,46 @@
+rules:
+  - id: APP-SSRF-001.python
+    languages: [python]
+    severity: ERROR
+    message: Outbound HTTP request uses a URL derived from the incoming request without an allowlist.
+    metadata: {rgsec_rule: APP-SSRF-001}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: flask.request.$ATTR
+          - pattern: request.$ATTR.get(...)
+          - pattern: request.$ATTR[...]
+          - pattern: request.get_json(...)
+    pattern-sanitizers:
+      - pattern: $ALLOW.validate_url(...)
+      - pattern: is_allowed_url(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: requests.$M($URL, ...)
+              - pattern: httpx.$M($URL, ...)
+              - pattern: urllib.request.urlopen($URL, ...)
+          - focus-metavariable: $URL
+  - id: APP-SSRF-001.js
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Outbound HTTP request uses a URL derived from the incoming request without an allowlist.
+    metadata: {rgsec_rule: APP-SSRF-001}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.body
+          - pattern: $REQ.params
+    pattern-sanitizers:
+      - pattern: isAllowedUrl(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: axios.$M($URL, ...)
+              - pattern: axios($URL, ...)
+              - pattern: fetch($URL, ...)
+              - pattern: http.get($URL, ...)
+              - pattern: https.get($URL, ...)
+              - pattern: got($URL, ...)
+          - focus-metavariable: $URL

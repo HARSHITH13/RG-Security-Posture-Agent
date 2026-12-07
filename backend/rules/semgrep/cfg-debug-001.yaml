@@ -1,0 +1,24 @@
+rules:
+  - id: CFG-DEBUG-001.python
+    languages: [python]
+    severity: WARNING
+    message: Debug mode is enabled in application code.
+    metadata: {rgsec_rule: CFG-DEBUG-001}
+    pattern-either:
+      - pattern: $APP.run(..., debug=True, ...)
+      - pattern: $APP.debug = True
+      - pattern: $APP.config["DEBUG"] = True
+      - pattern: FastAPI(..., debug=True, ...)
+      - patterns:
+          - pattern: DEBUG = True
+          - pattern-not-inside: |
+              def $F(...):
+                ...
+  - id: CFG-DEBUG-001.js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Express error handler / debug output enabled in code.
+    metadata: {rgsec_rule: CFG-DEBUG-001}
+    pattern-either:
+      - pattern: '$APP.use(errorhandler(...))'
+      - pattern: '$APP.set("env", "development")'

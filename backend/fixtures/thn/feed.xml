@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic fixture modelled on The Hacker News RSS format (headline, short summary, link). Test data only. -->
+<rss version="2.0">
+  <channel>
+    <title>The Hacker News</title>
+    <link>https://thehackernews.com</link>
+    <description>Fixture feed for rgsec tests</description>
+    <item>
+      <title>Hackers Actively Exploiting Critical Apache Log4j Flaw CVE-2021-44228 in Unpatched Java Apps</title>
+      <link>https://thehackernews.com/2026/12/log4j-exploitation-wave.html</link>
+      <guid isPermaLink="false">thn-fixture-0001</guid>
+      <pubDate>Fri, 04 Dec 2026 06:10:00 +0000</pubDate>
+      <description><![CDATA[<p>Threat actors are <b>actively exploiting</b> the Log4Shell remote code execution vulnerability (CVE-2021-44228) in Apache Log4j 2 to deploy cryptominers and backdoors on internet-facing servers that have not been patched.</p>]]></description>
+    </item>
+    <item>
+      <title>Lodash Template Function Flaw Enables Command Injection in Node.js Apps</title>
+      <link>https://thehackernews.com/2026/12/lodash-template-injection.html</link>
+      <guid isPermaLink="false">thn-fixture-0002</guid>
+      <pubDate>Fri, 04 Dec 2026 05:30:00 +0000</pubDate>
+      <description><![CDATA[Researchers detail CVE-2021-23337, a command injection issue in the lodash template function affecting versions before 4.17.21.]]></description>
+    </item>
+    <item>
+      <title>PyYAML full_load Flaw Allows Arbitrary Code Execution</title>
+      <link>https://thehackernews.com/2026/12/pyyaml-code-execution.html</link>
+      <guid isPermaLink="false">thn-fixture-0003</guid>
+      <pubDate>Thu, 03 Dec 2026 17:45:00 +0000</pubDate>
+      <description><![CDATA[CVE-2020-14343 lets attackers execute arbitrary code when untrusted YAML is processed with full_load or FullLoader in PyYAML before 5.4.]]></description>
+    </item>
+    <item>
+      <title>Python Requests Library Leaks Proxy-Authorization Headers on Redirect</title>
+      <link>https://thehackernews.com/2026/12/requests-proxy-header-leak.html</link>
+      <guid isPermaLink="false">thn-fixture-0004</guid>
+      <pubDate>Thu, 03 Dec 2026 12:00:00 +0000</pubDate>
+      <description><![CDATA[CVE-2023-32681 causes Proxy-Authorization headers to be forwarded to destination servers; version 2.31.0 fixes the information disclosure.]]></description>
+    </item>
+    <item>
+      <title>Attackers Abuse Zero-Day Session Handling Weakness in Flask Apps, No CVE Assigned Yet</title>
+      <link>https://thehackernews.com/2026/12/flask-session-zero-day.html</link>
+      <guid isPermaLink="false">thn-fixture-0005</guid>
+      <pubDate>Fri, 04 Dec 2026 07:20:00 +0000</pubDate>
+      <description><![CDATA[Security researchers say a session handling weakness in Flask applications is being exploited in the wild to hijack user sessions. No CVE identifier has been assigned and no fixed release is available yet.]]></description>
+    </item>
+    <item>
+      <title>PostgreSQL PL/Perl Flaw Lets Attackers Manipulate Environment Variables</title>
+      <link>https://thehackernews.com/2026/12/postgresql-plperl-env-flaw.html</link>
+      <guid isPermaLink="false">thn-fixture-0006</guid>
+      <pubDate>Thu, 03 Dec 2026 09:15:00 +0000</pubDate>
+      <description><![CDATA[CVE-2024-10979 in PostgreSQL allows an unprivileged database user to change sensitive process environment variables, which can lead to arbitrary code execution.]]></description>
+    </item>
+    <item>
+      <title>Ivanti Connect Secure Zero-Day Command Injection Under Active Attack</title>
+      <link>https://thehackernews.com/2026/12/ivanti-connect-secure-zero-day.html</link>
+      <guid isPermaLink="false">thn-fixture-0007</guid>
+      <pubDate>Wed, 02 Dec 2026 20:00:00 +0000</pubDate>
+      <description><![CDATA[CISA warns that CVE-2024-21887, a command injection flaw in Ivanti Connect Secure gateways, is under active attack.]]></description>
+    </item>
+    <item>
+      <title>Ransomware Gangs Shift Tactics to Pure Data Extortion as Payments Decline</title>
+      <link>https://thehackernews.com/2026/12/ransomware-extortion-shift.html</link>
+      <guid isPermaLink="false">thn-fixture-0008</guid>
+      <pubDate>Wed, 02 Dec 2026 15:00:00 +0000</pubDate>
+      <description><![CDATA[A new industry report finds that extortion-only campaigns now outnumber encryption-based attacks as victims refuse to pay.]]></description>
+    </item>
+    <item>
+      <title>Lodash Template Function Flaw Enables Command Injection in Node.js Apps</title>
+      <link>https://TheHackerNews.com/2026/12/lodash-template-injection.html?utm_source=feedburner&amp;utm_medium=feed#comments</link>
+      <guid isPermaLink="false">thn-fixture-0002-dup</guid>
+      <pubDate>Fri, 04 Dec 2026 05:30:00 +0000</pubDate>
+      <description><![CDATA[Researchers detail CVE-2021-23337, a command injection issue in the lodash template function affecting versions before 4.17.21.]]></description>
+    </item>
+  </channel>
+</rss>

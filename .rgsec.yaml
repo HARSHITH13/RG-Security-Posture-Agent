@@ -1,0 +1,11 @@
+# rgsec self-scan configuration: the product must pass its own scan (0 high/critical).
+exclude:
+  - samples/**
+  - backend/tests/rules/fixtures/**
+  - backend/fixtures/**
+  - frontend/node_modules/**
+  - frontend/dist/**
+modules:
+  - {path: backend, name: backend}
+  - {path: frontend, name: frontend}
+  - {path: terraform_prj, name: infra}

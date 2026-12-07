@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: payments-api
+  template:
+    metadata:
+      labels:
+        app: payments-api
+    spec:
+      containers:
+        - name: payments-api
+          image: rgplusacr.azurecr.io/payments-api:1.8.2
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              memory: 512Mi
+          securityContext:
+            privileged: true
+            runAsNonRoot: false

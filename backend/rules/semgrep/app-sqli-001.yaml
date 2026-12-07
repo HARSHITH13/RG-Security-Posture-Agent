@@ -1,0 +1,65 @@
+rules:
+  - id: APP-SQLI-001.python
+    languages: [python]
+    severity: ERROR
+    message: SQL statement is built from string formatting/concatenation and passed to the database driver.
+    metadata: {rgsec_rule: APP-SQLI-001}
+    patterns:
+      - pattern-either:
+          - pattern: $CUR.$EXEC(f"...", ...)
+          - pattern: $CUR.$EXEC("..." % $X, ...)
+          - pattern: $CUR.$EXEC("..." + $X, ...)
+          - pattern: $CUR.$EXEC("...".format(...), ...)
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      $Q = f"..."
+                      ...
+                  - pattern-inside: |
+                      $Q = "..." % $X
+                      ...
+                  - pattern-inside: |
+                      $Q = "..." + $X
+                      ...
+                  - pattern-inside: |
+                      $Q = "...".format(...)
+                      ...
+              - pattern: $CUR.$EXEC($Q, ...)
+      - metavariable-regex:
+          metavariable: $EXEC
+          regex: ^(execute|executemany|executescript|raw|exec_driver_sql)$
+  - id: APP-SQLI-001.python-text
+    languages: [python]
+    severity: ERROR
+    message: SQL statement is built from string formatting and passed to sqlalchemy text().
+    metadata: {rgsec_rule: APP-SQLI-001}
+    pattern-either:
+      - pattern: sqlalchemy.text(f"...")
+      - pattern: sqlalchemy.text("..." % $X)
+      - pattern: sqlalchemy.text("..." + $X)
+  - id: APP-SQLI-001.js
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: SQL statement is built from string concatenation/template literals and passed to the database driver.
+    metadata: {rgsec_rule: APP-SQLI-001}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$EXEC("..." + $X, ...)
+          - pattern: $DB.$EXEC("..." + $X + "...", ...)
+          - pattern: $DB.$EXEC(`...${$X}...`, ...)
+      - metavariable-regex:
+          metavariable: $EXEC
+          regex: ^(query|execute|raw|run|all|prepare)$
+  - id: APP-SQLI-001.java
+    languages: [java]
+    severity: ERROR
+    message: SQL statement is built from string concatenation and executed.
+    metadata: {rgsec_rule: APP-SQLI-001}
+    patterns:
+      - pattern-either:
+          - pattern: $STMT.$EXEC("..." + $X, ...)
+          - pattern: $STMT.$EXEC("..." + $X + "...", ...)
+          - pattern: $STMT.$EXEC(String.format(...), ...)
+      - metavariable-regex:
+          metavariable: $EXEC
+          regex: ^(executeQuery|executeUpdate|execute|prepareStatement|createQuery|createNativeQuery|addBatch)$

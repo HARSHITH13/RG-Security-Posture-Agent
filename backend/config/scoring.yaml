@@ -1,0 +1,7 @@
+# Posture scoring configuration (03-detailed-design section 9). Changing weights changes scores only.
+severity_weights: {critical: 40, high: 20, medium: 8, low: 2}
+confidence_factors: {high: 1.0, medium: 0.6, low: 0.0}
+area_weights: {APP: 0.30, DEP: 0.20, CFG: 0.25, THREAT: 0.25}
+at_risk_below: 85
+zero_day_posture_cap: 59
+systems_module: runtime-systems   # heatmap row for components that come from ARM / manual inventory

@@ -1,0 +1,84 @@
+# Ground truth for the seeded sample repository (samples/sample-repo) and the THN fixture feed.
+# Written from the seeding intent (not from scanner output). Lines are 1-based; the regression test allows +/-2 lines.
+findings:
+  # payments-api (Python / Flask)
+  - {rule: CFG-CORS-001,   file: payments-api/app.py, line: 12}
+  - {rule: APP-SQLI-001,   file: payments-api/app.py, line: 18}
+  - {rule: APP-AUTHZ-001,  file: payments-api/app.py, line: 23}
+  - {rule: APP-DESER-001,  file: payments-api/app.py, line: 24}
+  - {rule: APP-ERR-001,    file: payments-api/app.py, line: 29}
+  - {rule: APP-SESS-001,   file: payments-api/app.py, line: 31}
+  - {rule: APP-CMDI-001,   file: payments-api/app.py, line: 38}
+  - {rule: APP-SSRF-001,   file: payments-api/app.py, line: 45}
+  - {rule: CFG-TLS-001,    file: payments-api/app.py, line: 45}
+  - {rule: APP-LOG-001,    file: payments-api/app.py, line: 49}
+  - {rule: CFG-DEBUG-001,  file: payments-api/app.py, line: 56}
+  - {rule: CFG-SECRET-001, file: payments-api/config/db.py, line: 14, severity: critical}
+  - {rule: APP-SQLI-001,   file: payments-api/tests/test_app.py, line: 8, severity: medium}   # test file: -1
+  - {rule: DEP-PIN-001,    file: payments-api/requirements.txt, line: 5}
+  - {rule: DEP-OUT-001,    file: payments-api/Dockerfile, line: 1}
+  - {rule: CFG-ROOT-001,   file: payments-api/Dockerfile, line: 1}
+  # web-portal (Node / Express / React)
+  - {rule: CFG-CORS-001,   file: web-portal/server.js, line: 9}
+  - {rule: CFG-TLS-001,    file: web-portal/server.js, line: 12}
+  - {rule: APP-SQLI-001,   file: web-portal/server.js, line: 15}
+  - {rule: APP-AUTHZ-001,  file: web-portal/server.js, line: 19}
+  - {rule: APP-SESS-001,   file: web-portal/server.js, line: 22}
+  - {rule: APP-ERR-001,    file: web-portal/server.js, line: 25}
+  - {rule: APP-PATH-001,   file: web-portal/server.js, line: 30}
+  - {rule: APP-AUTHZ-001,  file: web-portal/server.js, line: 33}
+  - {rule: APP-CMDI-001,   file: web-portal/server.js, line: 34}
+  - {rule: APP-XSS-001,    file: web-portal/src/components/Comment.jsx, line: 7}
+  - {rule: CFG-SECRET-001, file: web-portal/src/config.js, line: 2}
+  - {rule: DEP-PIN-001,    file: web-portal/package.json, line: 10}
+  - {rule: DEP-SRC-001,    file: web-portal/package.json, line: 11}
+  # inventory-service (Java / Maven)
+  - {rule: APP-SQLI-001,   file: inventory-service/src/main/java/com/rgplus/inventory/ItemRepository.java, line: 20}
+  - {rule: APP-DESER-001,  file: inventory-service/src/main/java/com/rgplus/inventory/ItemRepository.java, line: 24}
+  - {rule: CFG-HASH-001,   file: inventory-service/src/main/java/com/rgplus/inventory/ItemRepository.java, line: 29}
+  - {rule: APP-LOG-001,    file: inventory-service/src/main/java/com/rgplus/inventory/ItemRepository.java, line: 34}
+  - {rule: CFG-SECRET-001, file: inventory-service/src/main/resources/application.properties, line: 3}
+  - {rule: DEP-PIN-001,    file: inventory-service/pom.xml, line: 23}
+  - {rule: DEP-SRC-001,    file: inventory-service/pom.xml, line: 30}
+  # legacy-scripts (no manifest)
+  - {rule: DEP-INV-001,    file: legacy-scripts/sync_prices.py, line: 1}
+  - {rule: APP-DESER-001,  file: legacy-scripts/sync_prices.py, line: 6}
+  # infra (Terraform)
+  - {rule: CFG-AZ-001,     file: infra/main.tf, line: 7}
+  - {rule: CFG-AZ-001,     file: infra/main.tf, line: 8}
+  - {rule: CFG-AZ-001,     file: infra/main.tf, line: 16}
+  - {rule: CFG-AZ-001,     file: infra/main.tf, line: 28}
+  # deploy (Kubernetes)
+  - {rule: CFG-ROOT-001,   file: deploy/k8s/payments-deployment.yaml, line: 24}
+  - {rule: CFG-ROOT-001,   file: deploy/k8s/payments-deployment.yaml, line: 25}
+
+# Findings that must NOT be reported (negative ground truth).
+must_not_report:
+  - {rule: CFG-SECRET-001, file: payments-api/tests/test_app.py}      # "changeme" placeholder in a test
+  - {rule: CFG-SECRET-001, file: payments-api/config/db.py, line: 18}  # password=DB_PASSWORD (variable reference)
+  - {rule: APP-SQLI-001,   file: payments-api/app.py, line: 27}        # parameterised insert
+
+# Expected advisory <-> component matches from the fixture feed (verdict affected/unknown are reported; not_affected is
+# kept for audit only).
+matches:
+  - {advisory: CVE-2021-44228, purl: pkg:maven/org.apache.logging.log4j/log4j-core, version: "2.14.1", confidence: high, verdict: affected, zero_day: true}
+  - {advisory: CVE-2021-23337, purl: pkg:npm/lodash, version: "4.17.20", confidence: high, verdict: affected, zero_day: false}
+  - {advisory: CVE-2020-14343, purl: pkg:pypi/pyyaml, version: "5.3.1", confidence: high, verdict: affected, zero_day: false}
+  - {advisory: CVE-2024-10979, purl: pkg:generic/postgresql/postgresql, version: "15.4", confidence: high, verdict: affected, zero_day: false}
+  - {advisory: "no-cve:flask-session", purl: pkg:pypi/flask, version: "2.0.1", confidence: medium, verdict: unknown, zero_day: true}
+not_affected:
+  - {advisory: CVE-2023-32681, purl: pkg:pypi/requests, version: "2.31.0"}
+must_not_match:
+  - {advisory: CVE-2024-21887}   # Ivanti - not in inventory
+  - {advisory: "trend:ransomware"} # trend article without product
+
+feed:
+  items_total: 9
+  items_unique: 8     # one duplicate link with utm_* parameters
+  zero_day: [CVE-2021-44228, CVE-2024-21887, "no-cve:flask-session"]
+  owasp:
+    CVE-2021-44228: A03
+    CVE-2021-23337: A03
+    CVE-2020-14343: A03
+    CVE-2023-32681: A01
+    CVE-2024-21887: A03

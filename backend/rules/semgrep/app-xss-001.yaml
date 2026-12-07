@@ -1,0 +1,41 @@
+rules:
+  - id: APP-XSS-001.jsx
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Raw HTML is injected from a variable (dangerouslySetInnerHTML / innerHTML / document.write).
+    metadata: {rgsec_rule: APP-XSS-001}
+    pattern-either:
+      - patterns:
+          - pattern: '<$EL dangerouslySetInnerHTML={{__html: $X}} />'
+          - pattern-not: '<$EL dangerouslySetInnerHTML={{__html: "..."}} />'
+      - patterns:
+          - pattern-either:
+              - pattern: $E.innerHTML = $X
+              - pattern: $E.outerHTML = $X
+              - pattern: document.write($X)
+          - pattern-not: $E.innerHTML = "..."
+          - pattern-not: $E.outerHTML = "..."
+          - pattern-not: document.write("...")
+  - id: APP-XSS-001.python
+    languages: [python]
+    severity: WARNING
+    message: Variable content is marked safe and rendered without escaping.
+    metadata: {rgsec_rule: APP-XSS-001}
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: Markup($X)
+              - pattern: markupsafe.Markup($X)
+              - pattern: mark_safe($X)
+          - pattern-not: Markup("...")
+          - pattern-not: markupsafe.Markup("...")
+          - pattern-not: mark_safe("...")
+      - pattern: flask.render_template_string(f"...", ...)
+  - id: APP-XSS-001.template
+    languages: [generic]
+    severity: WARNING
+    message: Template variable rendered with the |safe filter (autoescape disabled).
+    metadata: {rgsec_rule: APP-XSS-001}
+    paths:
+      include: ["*.html", "*.jinja", "*.jinja2", "*.j2"]
+    pattern-regex: \{\{[^}]*\|\s*safe\s*\}\}

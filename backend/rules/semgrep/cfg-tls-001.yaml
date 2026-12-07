@@ -1,0 +1,31 @@
+rules:
+  - id: CFG-TLS-001.python
+    languages: [python]
+    severity: ERROR
+    message: TLS certificate validation is disabled.
+    metadata: {rgsec_rule: CFG-TLS-001}
+    pattern-either:
+      - pattern: requests.$M(..., verify=False, ...)
+      - pattern: httpx.$M(..., verify=False, ...)
+      - pattern: $S.verify = False
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: $CTX.verify_mode = ssl.CERT_NONE
+      - pattern: $CTX.check_hostname = False
+  - id: CFG-TLS-001.js
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: TLS certificate validation is disabled.
+    metadata: {rgsec_rule: CFG-TLS-001}
+    pattern-either:
+      - pattern: 'rejectUnauthorized: false'
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+      - pattern: process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = "0"
+  - id: CFG-TLS-001.csharp
+    languages: [csharp]
+    severity: ERROR
+    message: Server certificate validation callback always returns true.
+    metadata: {rgsec_rule: CFG-TLS-001}
+    pattern-either:
+      - pattern: $H.ServerCertificateCustomValidationCallback = (...) => true
+      - pattern: ServicePointManager.ServerCertificateValidationCallback = (...) => true
+      - pattern: $H.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator

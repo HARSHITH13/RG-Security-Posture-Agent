@@ -1,0 +1,5 @@
+# rgsec scan configuration for the sample repository.
+modules:
+  - {path: infra, name: infra}
+  - {path: deploy, name: deploy}
+  - {path: legacy-scripts, name: legacy-scripts}

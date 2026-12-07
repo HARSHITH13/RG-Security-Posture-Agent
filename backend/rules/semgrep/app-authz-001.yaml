@@ -1,0 +1,107 @@
+rules:
+  - id: APP-AUTHZ-001.flask
+    languages: [python]
+    severity: ERROR
+    message: Mutating Flask route has no authentication decorator.
+    metadata: {rgsec_rule: APP-AUTHZ-001}
+    patterns:
+      - pattern: |
+          @$APP.route($PATH, ..., methods=$METHODS, ...)
+          def $F(...):
+            ...
+      - metavariable-regex:
+          metavariable: $METHODS
+          regex: (?i).*(POST|PUT|PATCH|DELETE).*
+      - pattern-not: |
+          @$APP.route(...)
+          @$AUTH
+          def $F(...):
+            ...
+      - pattern-not: |
+          @$APP.route(...)
+          @$AUTH(...)
+          def $F(...):
+            ...
+      - focus-metavariable: $F
+  - id: APP-AUTHZ-001.fastapi
+    languages: [python]
+    severity: ERROR
+    message: Mutating FastAPI endpoint has no authentication dependency.
+    metadata: {rgsec_rule: APP-AUTHZ-001}
+    patterns:
+      - pattern-either:
+          - pattern: |
+              @$APP.$VERB(...)
+              def $F(...):
+                ...
+          - pattern: |
+              @$APP.$VERB(...)
+              async def $F(...):
+                ...
+      - metavariable-regex:
+          metavariable: $VERB
+          regex: ^(post|put|patch|delete)$
+      - pattern-not: |
+          @$APP.$VERB(..., dependencies=$D, ...)
+          def $F(...):
+            ...
+      - pattern-not: |
+          @$APP.$VERB(..., dependencies=$D, ...)
+          async def $F(...):
+            ...
+      - pattern-not: |
+          @$APP.$VERB(...)
+          def $F(..., $P = Depends(...), ...):
+            ...
+      - pattern-not: |
+          @$APP.$VERB(...)
+          async def $F(..., $P = Depends(...), ...):
+            ...
+      - pattern-not: |
+          @$APP.$VERB(...)
+          def $F(..., $P: $T = Depends(...), ...):
+            ...
+      - pattern-not: |
+          @$APP.$VERB(...)
+          async def $F(..., $P: $T = Depends(...), ...):
+            ...
+      - focus-metavariable: $F
+  - id: APP-AUTHZ-001.express
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Mutating Express route is registered without any middleware (no authentication).
+    metadata: {rgsec_rule: APP-AUTHZ-001}
+    patterns:
+      - pattern-either:
+          - pattern: $APP.$VERB("...", function ($REQ, $RES) { ... })
+          - pattern: $APP.$VERB("...", ($REQ, $RES) => { ... })
+          - pattern: $APP.$VERB("...", async ($REQ, $RES) => { ... })
+          - pattern: $APP.$VERB("...", async function ($REQ, $RES) { ... })
+      - metavariable-regex:
+          metavariable: $VERB
+          regex: ^(post|put|patch|delete)$
+      - metavariable-regex:
+          metavariable: $APP
+          regex: ^(app|router|api)$
+  - id: APP-AUTHZ-001.aspnet
+    languages: [csharp]
+    severity: ERROR
+    message: Mutating action allows anonymous access.
+    metadata: {rgsec_rule: APP-AUTHZ-001}
+    pattern-either:
+      - pattern: |
+          [AllowAnonymous]
+          [HttpPost]
+          public $T $M(...) { ... }
+      - pattern: |
+          [HttpPost]
+          [AllowAnonymous]
+          public $T $M(...) { ... }
+      - pattern: |
+          [AllowAnonymous]
+          [HttpDelete]
+          public $T $M(...) { ... }
+      - pattern: |
+          [AllowAnonymous]
+          [HttpPut]
+          public $T $M(...) { ... }

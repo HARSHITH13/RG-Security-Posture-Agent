@@ -1,0 +1,52 @@
+rules:
+  - id: CFG-HASH-001.python
+    languages: [python]
+    severity: ERROR
+    message: Weak hash used for a password/secret, or weak cipher / ECB mode.
+    metadata: {rgsec_rule: CFG-HASH-001}
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: hashlib.$H(<... $PW ...>)
+              - pattern: hashlib.$H(<... $PW ...>).hexdigest()
+          - metavariable-regex:
+              metavariable: $H
+              regex: ^(md5|sha1)$
+          - metavariable-regex:
+              metavariable: $PW
+              regex: (?i).*(passw|pwd|secret|passphrase).*
+      - pattern: DES.new(...)
+      - pattern: DES3.new(...)
+      - pattern: ARC4.new(...)
+      - pattern: AES.new($K, AES.MODE_ECB, ...)
+  - id: CFG-HASH-001.js
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Weak hash used for a password/secret, or weak cipher.
+    metadata: {rgsec_rule: CFG-HASH-001}
+    pattern-either:
+      - patterns:
+          - pattern: crypto.createHash($ALG).update($PW)
+          - metavariable-regex:
+              metavariable: $ALG
+              regex: (?i)^['"](md5|sha1)['"]$
+          - metavariable-regex:
+              metavariable: $PW
+              regex: (?i).*(passw|pwd|secret).*
+      - patterns:
+          - pattern: crypto.createCipheriv($ALG, ...)
+          - metavariable-regex:
+              metavariable: $ALG
+              regex: (?i)^['"](des|des-ede|des-ede3|rc4|aes-\d+-ecb|bf).*['"]$
+  - id: CFG-HASH-001.java
+    languages: [java]
+    severity: ERROR
+    message: Weak digest or cipher (MD5/SHA-1/DES/ECB).
+    metadata: {rgsec_rule: CFG-HASH-001}
+    patterns:
+      - pattern-either:
+          - pattern: MessageDigest.getInstance($ALG)
+          - pattern: Cipher.getInstance($ALG)
+      - metavariable-regex:
+          metavariable: $ALG
+          regex: (?i)^"(md5|sha-?1|des.*|rc4|.*/ecb/.*|aes)"$

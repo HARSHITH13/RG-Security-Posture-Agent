@@ -1,0 +1,13 @@
+{
+  "name": "web-portal",
+  "version": "1.4.0",
+  "private": true,
+  "dependencies": {
+    "axios": "^0.21.1",
+    "cors": "2.8.5",
+    "express": "4.17.1",
+    "lodash": "4.17.20",
+    "left-pad": "*",
+    "internal-utils": "git+http://git.internal.example.com/web/internal-utils.git"
+  }
+}

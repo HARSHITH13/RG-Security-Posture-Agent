@@ -1,0 +1,48 @@
+rules:
+  - id: APP-PATH-001.python
+    languages: [python]
+    severity: ERROR
+    message: File is opened with a path derived from the incoming request without normalisation/base-dir check.
+    metadata: {rgsec_rule: APP-PATH-001}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: flask.request.$ATTR
+          - pattern: request.$ATTR.get(...)
+          - pattern: request.$ATTR[...]
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: os.path.basename(...)
+          - pattern: werkzeug.utils.secure_filename(...)
+          - pattern: secure_filename(...)
+          - pattern: safe_join(...)
+          - pattern: flask.safe_join(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($P, ...)
+              - pattern: flask.send_file($P, ...)
+              - pattern: send_file($P, ...)
+              - pattern: os.remove($P)
+              - pattern: pathlib.Path($P)
+          - focus-metavariable: $P
+  - id: APP-PATH-001.js
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: File is accessed with a path derived from the incoming request without normalisation/base-dir check.
+    metadata: {rgsec_rule: APP-PATH-001}
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.body
+          - pattern: $REQ.params
+    pattern-sanitizers:
+      - pattern: path.basename(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fs.$F($P, ...)
+              - pattern: $RES.sendFile($P, ...)
+              - pattern: $RES.download($P, ...)
+          - focus-metavariable: $P

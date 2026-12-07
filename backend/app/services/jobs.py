@@ -1,0 +1,140 @@
+"""Use-case services shared by the CLI, API and Functions workers."""
+
+from __future__ import annotations
+
+import shutil
+import tempfile
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+
+from app.core.config import Settings, get_settings
+from app.core.models import ScanResult
+from app.db import repo
+from app.db.session import scoped
+from app.engines.ingest.pipeline import IngestOutcome, run_ingest
+from app.engines.matching.matcher import match_advisories
+from app.engines.scanner.extract import extract_archive
+from app.engines.scanner.orchestrator import scan
+from app.observability.logging import get_logger
+
+log = get_logger(__name__)
+
+
+@dataclass
+class ScanOutcome:
+    scan_id: UUID
+    result: ScanResult
+    persisted: dict[str, int]
+    matching: dict[str, int] = field(default_factory=dict)
+
+
+def scan_local(path: Path, tenant_id: UUID, rg_ids: list[UUID], actor_oid: str, *, full: bool = False,
+               settings: Settings | None = None) -> ScanOutcome:
+    """Scan a local directory or archive, persist results and re-match the tenant's inventory."""
+    settings = settings or get_settings()
+    path = path.resolve()
+    tmpdir: Path | None = None
+    if path.is_file():
+        tmpdir = Path(tempfile.mkdtemp(prefix="rgsec-src-"))
+        root = extract_archive(path, tmpdir)
+    elif path.is_dir():
+        root = path
+    else:
+        raise FileNotFoundError("scan target not found")
+    try:
+        with scoped("app", tenant_id, rg_ids) as conn:
+            source_id = repo.upsert_code_source(conn, tenant_id, "local", path.as_posix(), rg_ids, actor_oid)
+            repo_id = repo.upsert_repository(conn, tenant_id, source_id, path.stem, rg_ids)
+            scan_id = repo.start_scan_run(conn, tenant_id, source_id, actor_oid)
+            prev = None if full else repo.previous_hashes(conn, repo_id)
+            suppressed = repo.active_suppressions(conn)
+        try:
+            result = scan(root, settings=settings, previous_hashes=prev, suppressed_fingerprints=suppressed)
+        except Exception as exc:
+            with scoped("app", tenant_id, rg_ids) as conn:
+                repo.finish_scan_run(conn, scan_id, "failed", {}, type(exc).__name__)
+                repo.write_audit(conn, tenant_id, actor_oid, "user", "scan", str(source_id), "failed", rg_ids)
+            raise
+        with scoped("app", tenant_id, rg_ids) as conn:
+            persisted = repo.persist_scan(conn, tenant_id, repo_id, scan_id, result, rg_ids)
+            repo.finish_scan_run(conn, scan_id, "succeeded", {**result.stats, **persisted})
+            repo.write_audit(conn, tenant_id, actor_oid, "user", "scan", str(source_id), "succeeded", rg_ids,
+                             {"source": path.name, "full": full})
+    finally:
+        if tmpdir is not None:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+    matching = match_tenant(tenant_id)
+    return ScanOutcome(scan_id, result, persisted, matching)
+
+
+@dataclass
+class IngestJobOutcome:
+    run_key: str
+    status: str
+    outcome: IngestOutcome | None
+    stats: dict[str, Any]
+
+
+def ingest_job(run_key: str | None = None, settings: Settings | None = None) -> IngestJobOutcome:
+    """Idempotent ingest run keyed by ``run_key`` (default: today's UTC date)."""
+    settings = settings or get_settings()
+    run_key = run_key or datetime.now(UTC).strftime("%Y-%m-%d")
+    with scoped("ingest") as conn:
+        run_id = repo.start_ingest_run(conn, run_key)
+        etag, last_modified = repo.feed_validators(conn)
+    if run_id is None:
+        return IngestJobOutcome(run_key, "skipped", None, {"reason": "run already succeeded"})
+    live = not settings.ingest_fixture_mode
+    try:
+        outcome = run_ingest(settings, etag=etag if live else None, last_modified=last_modified if live else None)
+    except Exception as exc:
+        with scoped("ingest") as conn:
+            repo.finish_ingest_run(conn, run_id, "failed", {}, type(exc).__name__)
+        log.error("ingest_failed", run_key=run_key, error=type(exc).__name__)
+        raise
+    if outcome.not_modified:
+        with scoped("ingest") as conn:
+            repo.finish_ingest_run(conn, run_id, "not_modified", {"items": 0}, etag=outcome.etag,
+                                   last_modified=outcome.last_modified)
+        return IngestJobOutcome(run_key, "not_modified", outcome, {})
+    with scoped("ingest") as conn:
+        persisted = repo.persist_advisories(conn, outcome.advisories)
+        stats: dict[str, Any] = {
+            "items_total": outcome.items_total, "duplicates_in_feed": outcome.duplicates_in_feed,
+            "advisories_new": persisted["new"], "advisories_updated": persisted["updated"],
+            "errors": len(outcome.errors), "fixture_mode": settings.ingest_fixture_mode,
+        }
+        repo.finish_ingest_run(conn, run_id, "succeeded", stats, etag=outcome.etag, last_modified=outcome.last_modified)
+    stats["matching"] = match_all_tenants([a.url_hash for a in outcome.advisories])
+    return IngestJobOutcome(run_key, "succeeded", outcome, stats)
+
+
+def _tenant_ids() -> list[UUID]:
+    with scoped("ingest") as conn:
+        return [r[0] for r in conn.execute(text("SELECT list_tenant_ids()")).all()]
+
+
+def match_all_tenants(advisory_hashes: list[str] | None = None) -> dict[str, int]:
+    totals: dict[str, int] = {}
+    for tenant_id in _tenant_ids():
+        for k, v in match_tenant(tenant_id, advisory_hashes).items():
+            totals[k] = totals.get(k, 0) + v
+    return totals
+
+
+def match_tenant(tenant_id: UUID, advisory_hashes: list[str] | None = None) -> dict[str, int]:
+    """Re-match a tenant's inventory. Runs as the ingest worker role with the whole tenant in scope."""
+    with scoped("ingest", tenant_id, all_rgs=True) as conn:
+        advisories, id_by_hash = repo.load_advisories(conn, advisory_hashes)
+        uses = repo.load_component_uses(conn)
+        matches = match_advisories(advisories, uses)
+        scope = list(id_by_hash) if advisory_hashes is not None else None
+        stats = repo.persist_matches(conn, tenant_id, matches, id_by_hash, scope, None)
+        repo.write_audit(conn, tenant_id, "rgsec-matcher", "service", "match", None, "succeeded", None,
+                         {"advisories": len(advisories), "uses": len(uses)})
+    return stats

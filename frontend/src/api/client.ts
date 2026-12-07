@@ -1,0 +1,82 @@
+import type {
+  Advisory,
+  ChatRequest,
+  ChatResponse,
+  Finding,
+  Graph,
+  IngestAccepted,
+  Match,
+  Me,
+  Overview,
+  ScanAccepted,
+  ScanRequest,
+} from './types';
+
+/** Error with a user-safe message only (problem+json `title` or a generic text). */
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+async function safeTitle(res: Response): Promise<string> {
+  const type = res.headers.get('content-type') ?? '';
+  if (type.includes('application/problem+json') || type.includes('application/json')) {
+    // rgsec:ignore APP-LOG-001 unparsable error bodies intentionally fall back to a generic message
+    try {
+      const body: unknown = await res.json();
+      if (body && typeof body === 'object' && 'title' in body) {
+        const title = (body as { title: unknown }).title;
+        if (typeof title === 'string' && title.length > 0) return title.slice(0, 200);
+      }
+    } catch {
+      // fall through to the generic message
+    }
+  }
+  return `Request failed (${res.status})`;
+}
+
+async function request<T>(path: `/api/${string}`, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', ...(init?.headers ?? {}) },
+  });
+  if (!res.ok) throw new ApiError(res.status, await safeTitle(res));
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+function post<T>(path: `/api/${string}`, body?: unknown): Promise<T> {
+  return request<T>(path, {
+    method: 'POST',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+export const api = {
+  me: () => request<Me>('/api/me'),
+  overview: () => request<Overview>('/api/overview'),
+  findings: () => request<Finding[]>('/api/findings'),
+  advisories: () => request<Advisory[]>('/api/advisories'),
+  matches: () => request<Match[]>('/api/matches'),
+  graph: () => request<Graph>('/api/graph'),
+  scan: (body: ScanRequest) => post<ScanAccepted>('/api/scan', body),
+  ingest: () => post<IngestAccepted>('/api/ingest'),
+  chat: (body: ChatRequest) => post<ChatResponse>('/api/chat', body),
+};
+
+/** Only allow http(s) links from API data, so `javascript:` and similar schemes never reach an href. */
+export function safeExternalUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}

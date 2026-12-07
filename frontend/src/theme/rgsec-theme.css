@@ -1,0 +1,286 @@
+/*
+ * RG+ Security Posture iX theme ("rgsec"), derived from the siemens.com brand palette.
+ *
+ * Foundation tokens (sizing, spacing, typography scale) come from the iX community theme via the
+ * selector alias in vite.config.ts. This file only overrides colour / font tokens, on the theme
+ * selector itself so they inherit into every iX web component's shadow DOM.
+ *
+ * Palette: Deep Blue #000028 (+ tints), Petrol #007993 (interactive), Bold Green #00ffb9 (accent),
+ * light sand #f3f3f0 page background, focus #1491eb, status colours always paired with a text label.
+ */
+
+[data-ix-theme='rgsec'] {
+  --rg-font: 'Siemens Sans', SiemensSans, 'Helvetica Neue', 'Segoe UI', Arial, sans-serif;
+  --theme-font-family: var(--rg-font);
+  --si-ref-typography-font-family-sans: var(--rg-font);
+  --si-ref-typography-font-family-mono: Consolas, 'Cascadia Mono', 'Courier New', monospace;
+  font-family: var(--rg-font);
+}
+
+/* ------------------------------------------------------------------ light (default) */
+[data-ix-theme='rgsec'][data-ix-color-schema='light'] {
+  color-scheme: light;
+
+  --si-sys-color-background-0: #f3f3f0;
+  --si-sys-color-background-1: #ffffff;
+  --si-sys-color-background-2: #ebebee;
+  --si-sys-color-background-3: #ffffff;
+  --si-sys-color-background-4: #f5f5f6;
+  --si-sys-color-background-hover: #ebebee;
+  --si-sys-color-background-active: #ccccd4;
+  --si-sys-color-background-selected: #e0f1f4;
+  --si-sys-color-background-inverse: #000028;
+  --si-sys-color-background-disabled: #e5e5e9;
+
+  --si-sys-color-background-accent: #007993;
+  --si-sys-color-background-accent-hover: #005c6c;
+  --si-sys-color-background-accent-active: #005159;
+  --si-sys-color-background-accent-secondary: rgb(0 121 147 / 0);
+  --si-sys-color-background-accent-secondary-hover: rgb(0 121 147 / 0.08);
+  --si-sys-color-background-accent-secondary-active: rgb(0 121 147 / 0.16);
+
+  --si-sys-color-background-danger: #d72339;
+  --si-sys-color-background-danger-hover: #b81e31;
+  --si-sys-color-background-danger-active: #9a1929;
+  --si-sys-color-background-danger-subtle: #fbe9eb;
+  --si-sys-color-background-danger-secondary: rgb(215 35 57 / 0);
+  --si-sys-color-background-critical: #b81e31;
+  --si-sys-color-background-critical-hover: #9a1929;
+  --si-sys-color-background-critical-active: #7c1421;
+  --si-sys-color-background-critical-subtle: #fbe9eb;
+  --si-sys-color-background-warning: #ec6602;
+  --si-sys-color-background-warning-hover: #d45c02;
+  --si-sys-color-background-warning-active: #b84f00;
+  --si-sys-color-background-warning-subtle: #fdeee3;
+  --si-sys-color-background-warning-secondary: rgb(236 102 2 / 0);
+  --si-sys-color-background-caution: #e9c32a;
+  --si-sys-color-background-caution-hover: #d6b11f;
+  --si-sys-color-background-caution-active: #c29f14;
+  --si-sys-color-background-caution-subtle: #fcf6dc;
+  --si-sys-color-background-success: #01893a;
+  --si-sys-color-background-success-hover: #017530;
+  --si-sys-color-background-success-active: #016127;
+  --si-sys-color-background-success-subtle: #e2f4e9;
+  --si-sys-color-background-information: #00709e;
+  --si-sys-color-background-information-hover: #005f87;
+  --si-sys-color-background-information-active: #004e70;
+  --si-sys-color-background-information-subtle: #e0f2fa;
+  --si-sys-color-background-neutral: #66667e;
+  --si-sys-color-background-neutral-hover: #4c4c68;
+  --si-sys-color-background-neutral-active: #33335a;
+
+  --si-sys-color-border-1: #000028;
+  --si-sys-color-border-2: #66667e;
+  --si-sys-color-border-3: #d9d9df;
+  --si-sys-color-border-4: #e5e5e9;
+  --si-sys-color-border-inverse: #ffffff;
+  --si-sys-color-border-disabled: #ccccd4;
+  --si-sys-color-border-accent: #007993;
+  --si-sys-color-border-accent-hover: #005c6c;
+  --si-sys-color-border-accent-active: #005159;
+  --si-sys-color-border-danger: #d72339;
+  --si-sys-color-border-danger-secondary: #b81e31;
+  --si-sys-color-border-critical: #b81e31;
+  --si-sys-color-border-warning: #ec6602;
+  --si-sys-color-border-warning-secondary: #b54e00;
+  --si-sys-color-border-caution: #e9c32a;
+  --si-sys-color-border-success: #01893a;
+  --si-sys-color-border-information: #0087be;
+  --si-sys-color-border-neutral: #66667e;
+
+  --si-sys-color-text-primary: #000028;
+  --si-sys-color-text-secondary: #4c4c68;
+  --si-sys-color-text-disabled: #9999a9;
+  --si-sys-color-text-inverse: #ffffff;
+  --si-sys-color-text-accent: #007993;
+  --si-sys-color-text-accent-hover: #005c6c;
+  --si-sys-color-text-accent-active: #005159;
+  --si-sys-color-text-on-accent: #ffffff;
+  --si-sys-color-text-on-accent-secondary: #007993;
+  --si-sys-color-text-on-accent-secondary-hover: #005c6c;
+  --si-sys-color-text-on-accent-secondary-active: #005159;
+  --si-sys-color-text-danger: #c41f34;
+  --si-sys-color-text-critical: #9a1929;
+  --si-sys-color-text-warning: #b54e00;
+  --si-sys-color-text-caution: #7a5c00;
+  --si-sys-color-text-success: #01793a;
+  --si-sys-color-text-information: #00709e;
+  --si-sys-color-text-on-danger: #ffffff;
+  --si-sys-color-text-on-danger-secondary: #c41f34;
+  --si-sys-color-text-on-critical: #ffffff;
+  --si-sys-color-text-on-warning: #000028;
+  --si-sys-color-text-on-warning-secondary: #b54e00;
+  --si-sys-color-text-on-caution: #000028;
+  --si-sys-color-text-on-success: #ffffff;
+  --si-sys-color-text-on-information: #ffffff;
+  --si-sys-color-text-on-neutral: #ffffff;
+  --si-sys-color-text-on-disabled: #66667e;
+
+  --si-sys-color-effects-focus: #1491eb;
+  --si-sys-color-effects-logo: #000028;
+  --si-sys-color-effects-backdrop: rgb(0 0 40 / 0.4);
+  --si-sys-color-effects-shadow-10: 0 1px 2px 0 rgb(0 0 40 / 0.08);
+  --si-sys-color-effects-shadow-20: 0 1px 3px 0 rgb(0 0 40 / 0.1), 0 1px 2px 0 rgb(0 0 40 / 0.06);
+  --si-sys-color-effects-shadow-30: 0 4px 10px 0 rgb(0 0 40 / 0.1), 0 1px 3px 0 rgb(0 0 40 / 0.06);
+  --si-sys-color-effects-shadow-40: 0 8px 24px 0 rgb(0 0 40 / 0.14), 0 2px 4px 0 rgb(0 0 40 / 0.06);
+
+  /* App-level tokens used by src/styles.css. */
+  --rg-zebra: #f7f7f8;
+  --rg-active-indicator: #007993;
+  --rg-menu-selected: rgb(0 121 147 / 0.1);
+  --rg-menu-selected-fg: #005c6c;
+  --rg-graph-canvas: #fafaf8;
+  --rg-graph-node: #ffffff;
+  --rg-graph-edge: #007993;
+  --rg-graph-path: #d72339;
+}
+
+/* ------------------------------------------------------------------ dark: Deep Blue layers */
+/* The application header is a Deep Blue "island" in both schemas, so it reuses the dark tokens. */
+[data-ix-theme='rgsec'][data-ix-color-schema='dark'],
+[data-ix-theme='rgsec'] ix-application-header {
+  color-scheme: dark;
+
+  --si-sys-color-background-0: #000028;
+  --si-sys-color-background-1: #00183b;
+  --si-sys-color-background-2: #000f30;
+  --si-sys-color-background-3: #23233c;
+  --si-sys-color-background-4: #0a1a40;
+  --si-sys-color-background-hover: #16284d;
+  --si-sys-color-background-active: #23365f;
+  --si-sys-color-background-selected: #00384a;
+  --si-sys-color-background-inverse: #ffffff;
+  --si-sys-color-background-disabled: #23233c;
+
+  --si-sys-color-background-accent: #00cccc;
+  --si-sys-color-background-accent-hover: #00e6dc;
+  --si-sys-color-background-accent-active: #00b3b3;
+  --si-sys-color-background-accent-secondary: rgb(0 204 204 / 0);
+  --si-sys-color-background-accent-secondary-hover: rgb(0 204 204 / 0.12);
+  --si-sys-color-background-accent-secondary-active: rgb(0 204 204 / 0.2);
+
+  --si-sys-color-background-danger: #d72339;
+  --si-sys-color-background-danger-hover: #e5394e;
+  --si-sys-color-background-danger-active: #b81e31;
+  --si-sys-color-background-danger-subtle: #3a0a22;
+  --si-sys-color-background-danger-secondary: rgb(215 35 57 / 0);
+  --si-sys-color-background-critical: #d72339;
+  --si-sys-color-background-critical-hover: #e5394e;
+  --si-sys-color-background-critical-active: #b81e31;
+  --si-sys-color-background-critical-subtle: #3a0a22;
+  --si-sys-color-background-warning: #ec6602;
+  --si-sys-color-background-warning-hover: #ff7a1a;
+  --si-sys-color-background-warning-active: #d45c02;
+  --si-sys-color-background-warning-subtle: #33200f;
+  --si-sys-color-background-warning-secondary: rgb(236 102 2 / 0);
+  --si-sys-color-background-caution: #e9c32a;
+  --si-sys-color-background-caution-hover: #f5d24a;
+  --si-sys-color-background-caution-active: #d6b11f;
+  --si-sys-color-background-caution-subtle: #302a10;
+  --si-sys-color-background-success: #01893a;
+  --si-sys-color-background-success-hover: #019a42;
+  --si-sys-color-background-success-active: #017530;
+  --si-sys-color-background-success-subtle: #062e22;
+  --si-sys-color-background-information: #00709e;
+  --si-sys-color-background-information-hover: #0080b3;
+  --si-sys-color-background-information-active: #005f87;
+  --si-sys-color-background-information-subtle: #062a4a;
+  --si-sys-color-background-neutral: #66667e;
+  --si-sys-color-background-neutral-hover: #7d7d93;
+  --si-sys-color-background-neutral-active: #4c4c68;
+
+  --si-sys-color-border-1: #ffffff;
+  --si-sys-color-border-2: #9999a9;
+  --si-sys-color-border-3: #33335a;
+  --si-sys-color-border-4: #23233c;
+  --si-sys-color-border-inverse: #000028;
+  --si-sys-color-border-disabled: #33335a;
+  --si-sys-color-border-accent: #00cccc;
+  --si-sys-color-border-accent-hover: #00e6dc;
+  --si-sys-color-border-accent-active: #00b3b3;
+  --si-sys-color-border-danger: #ff5468;
+  --si-sys-color-border-danger-secondary: #ff8091;
+  --si-sys-color-border-critical: #ff5468;
+  --si-sys-color-border-warning: #ff8a33;
+  --si-sys-color-border-warning-secondary: #ff9d47;
+  --si-sys-color-border-caution: #e9c32a;
+  --si-sys-color-border-success: #22b35e;
+  --si-sys-color-border-information: #2fa8db;
+  --si-sys-color-border-neutral: #9999a9;
+
+  --si-sys-color-text-primary: #ffffff;
+  --si-sys-color-text-secondary: #ccccd4;
+  --si-sys-color-text-disabled: #7d7d93;
+  --si-sys-color-text-inverse: #000028;
+  --si-sys-color-text-accent: #00cccc;
+  --si-sys-color-text-accent-hover: #00e6dc;
+  --si-sys-color-text-accent-active: #00b3b3;
+  --si-sys-color-text-on-accent: #000028;
+  --si-sys-color-text-on-accent-secondary: #00cccc;
+  --si-sys-color-text-on-accent-secondary-hover: #00e6dc;
+  --si-sys-color-text-on-accent-secondary-active: #00b3b3;
+  --si-sys-color-text-danger: #ff8091;
+  --si-sys-color-text-critical: #ff8091;
+  --si-sys-color-text-warning: #ff9d47;
+  --si-sys-color-text-caution: #ffd94d;
+  --si-sys-color-text-success: #4cd98a;
+  --si-sys-color-text-information: #6ec8f0;
+  --si-sys-color-text-on-danger: #ffffff;
+  --si-sys-color-text-on-danger-secondary: #ff8091;
+  --si-sys-color-text-on-critical: #ffffff;
+  --si-sys-color-text-on-warning: #000028;
+  --si-sys-color-text-on-warning-secondary: #ff9d47;
+  --si-sys-color-text-on-caution: #000028;
+  --si-sys-color-text-on-success: #ffffff;
+  --si-sys-color-text-on-information: #ffffff;
+  --si-sys-color-text-on-neutral: #ffffff;
+  --si-sys-color-text-on-disabled: #9999a9;
+
+  --si-sys-color-effects-focus: #1491eb;
+  --si-sys-color-effects-logo: #ffffff;
+  --si-sys-color-effects-backdrop: rgb(0 0 20 / 0.7);
+  --si-sys-color-effects-shadow-10: 0 1px 2px 0 rgb(0 0 10 / 0.5);
+  --si-sys-color-effects-shadow-20: 0 1px 3px 0 rgb(0 0 10 / 0.55);
+  --si-sys-color-effects-shadow-30: 0 4px 10px 0 rgb(0 0 10 / 0.55);
+  --si-sys-color-effects-shadow-40: 0 8px 24px 0 rgb(0 0 10 / 0.6);
+
+  --rg-zebra: #031f45;
+  --rg-active-indicator: #00ffb9;
+  --rg-menu-selected: rgb(0 255 185 / 0.1);
+  --rg-menu-selected-fg: #00ffb9;
+  --rg-graph-canvas: #000f30;
+  --rg-graph-node: #00183b;
+  --rg-graph-edge: #00cccc;
+  --rg-graph-path: #ff5468;
+}
+
+/* ------------------------------------------------------------------ component-level tokens */
+[data-ix-theme='rgsec'] ix-application-header {
+  --ix-application-header--background: #000028;
+  --ix-application-header--border-color: #000028;
+  --ix-application-header--color: #ffffff;
+  --ix-application-header-logo--color: #ffffff;
+  --ix-application-header-name-suffix--color: #ccccd4;
+  color: #ffffff;
+}
+
+[data-ix-theme='rgsec'] ix-menu {
+  --ix-menu--box-shadow: none;
+}
+
+[data-ix-theme='rgsec'] ix-menu-item {
+  --ix-menu-item--background--primary--selected: var(--rg-menu-selected);
+  --ix-menu-item--background--secondary--selected: var(--rg-menu-selected);
+  --ix-menu-item--border-color--primary--selected: var(--rg-active-indicator);
+  --ix-menu-item-icon--color--primary--selected: var(--rg-menu-selected-fg);
+}
+
+[data-ix-theme='rgsec'] ix-card {
+  --ix-card--border-radius: 4px;
+  --ix-card--border-color--base: var(--si-sys-color-border-3);
+}
+
+[data-ix-theme='rgsec'] ix-content {
+  --ix-content--padding: 16px 24px 0;
+  --ix-content-slotted-header--margin-bottom: 12px;
+}
