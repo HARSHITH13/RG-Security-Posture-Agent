@@ -3,7 +3,7 @@ import { iconError, iconMinus, iconSuccess, iconWarning } from '@siemens/ix-icon
 import { useOverview } from '../../api/hooks';
 import type { AreaKey, CellStatus, HeatmapCell } from '../../api/types';
 import { QueryState } from '../../components/QueryState';
-import { STATUS_LABEL } from '../../lib/format';
+import { AREA_LABEL, STATUS_LABEL } from '../../lib/format';
 
 export interface CellSelection {
   area: AreaKey;
@@ -23,7 +23,7 @@ export const STATUS_ICON: Record<CellStatus, string> = {
   na: iconMinus,
 };
 
-/** Modules (rows) × areas (APP/DEP/CFG/THREAT columns). Each cell shows colour, icon, text label and score. */
+/** Modules (rows) × areas (APP/DEP/SECRETS-CRYPTO/THREAT columns). Each cell shows colour, icon, text label and score. */
 export function Heatmap({ selection, onSelect }: Props) {
   const { data, isLoading, error } = useOverview();
   const cellOf = (area: AreaKey, module: string): HeatmapCell | undefined =>
@@ -60,7 +60,7 @@ export function Heatmap({ selection, onSelect }: Props) {
                 </div>
                 {data.areas.map((a) => (
                   <div role="columnheader" className="hm-col" key={a.key} title={a.desc}>
-                    <b>{a.key}</b>
+                    <b>{AREA_LABEL[a.key]}</b>
                     <span>{a.name}</span>
                   </div>
                 ))}

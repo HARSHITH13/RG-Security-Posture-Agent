@@ -4,11 +4,13 @@ from functools import lru_cache
 from pathlib import Path
 from uuid import UUID
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 SYSTEM_TENANT = UUID("00000000-0000-0000-0000-000000000000")
+# Supported advisory sources, in dedupe priority order (news first, then structured catalogues).
+INGEST_SOURCES = ("thn", "kev", "ghsa")
 
 
 class Settings(BaseSettings):
@@ -25,7 +27,15 @@ class Settings(BaseSettings):
     pg_sslmode: str = "prefer"
 
     ingest_fixture_mode: bool = False
+    # Advisory sources (allowlist: thn, kev, ghsa). Env: RGSEC_INGEST_SOURCES='["thn","kev","ghsa"]'.
+    # Fetch URLs are fixed in code (no configurable egress) except the THN feed URL.
+    ingest_sources: list[str] = ["thn", "kev", "ghsa"]
     feed_url: str = "https://feeds.feedburner.com/TheHackersNews"
+    kev_lookback_days: int = Field(default=30, ge=1, le=365)
+    ghsa_lookback_days: int = Field(default=7, ge=1, le=90)
+    # Optional NVD API key (free; raises the NVD limit from 5 to 50 requests / 30 s). Key Vault in Azure.
+    nvd_api_key: SecretStr | None = None
+    cve_cache_hours: int = Field(default=24, ge=0, le=168)
     http_timeout_s: float = 20.0
     user_agent: str = "rgsec/0.1 (+security-posture-agent; contact: security@example.invalid)"
 
@@ -82,6 +92,15 @@ class Settings(BaseSettings):
     # Code fetch for remote scans (2.3). Optional: public GitHub repos work without a token. The ADO PAT above is
     # also used to read Azure Repos (Code: Read scope). Phase 3 replaces both with the user's delegated token.
     github_token: SecretStr | None = None
+
+    @field_validator("ingest_sources")
+    @classmethod
+    def _valid_sources(cls, value: list[str]) -> list[str]:
+        cleaned = list(dict.fromkeys(s.strip().lower() for s in value))
+        unknown = [s for s in cleaned if s not in INGEST_SOURCES]
+        if unknown or not cleaned:
+            raise ValueError(f"ingest_sources must be a non-empty subset of {list(INGEST_SOURCES)}")
+        return cleaned
 
     def database_url(self) -> str:
         from sqlalchemy.engine import URL

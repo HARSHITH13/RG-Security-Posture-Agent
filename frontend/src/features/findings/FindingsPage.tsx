@@ -17,22 +17,24 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { SearchBox } from '../../components/SearchBox';
 import { SortHeader } from '../../components/SortHeader';
-import { cap, formatDate, SEV_RANK } from '../../lib/format';
+import { AREA_LABEL, cap, formatDate, SEV_RANK } from '../../lib/format';
 import { remediationFor } from '../../lib/remediation';
 import { useSort } from '../../lib/sort';
 import { SEVERITY_VARIANT } from '../../lib/status';
 
-type SortKey = 'severity' | 'title' | 'area' | 'module' | 'status';
+type SortKey = 'severity' | 'title' | 'area' | 'project' | 'module' | 'status';
+type Option = { value: string; label: string };
 const AREAS: { value: AreaKey; label: string }[] = [
   { value: 'APP', label: 'APP' },
   { value: 'DEP', label: 'DEP' },
-  { value: 'CFG', label: 'CFG' },
+  { value: 'CFG', label: AREA_LABEL.CFG },
 ];
 const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low'];
 const STATUSES: FindingStatus[] = ['open', 'suppressed', 'fixed'];
 
 const statusOf = (f: Finding): FindingStatus => f.status ?? 'open';
-const keyOf = (f: Finding) => `${f.rule_id}|${f.file}|${f.line ?? ''}`;
+const keyOf = (f: Finding) => `${f.repository_id}|${f.rule_id}|${f.file}|${f.line ?? ''}`;
+const moduleKeyOf = (f: Finding) => `${f.repository_id}|${f.module}`;
 const locationOf = (f: Finding) => (f.line ? `${f.file}:${f.line}` : f.file);
 
 const compare = (a: Finding, b: Finding, key: SortKey): number => {
@@ -43,7 +45,9 @@ const compare = (a: Finding, b: Finding, key: SortKey): number => {
         ? a.title.localeCompare(b.title)
         : key === 'area'
           ? a.area.localeCompare(b.area)
-          : key === 'module'
+          : key === 'project'
+            ? a.repository.localeCompare(b.repository)
+            : key === 'module'
             ? a.module.localeCompare(b.module)
             : statusOf(a).localeCompare(statusOf(b));
   return primary || SEV_RANK[a.severity] - SEV_RANK[b.severity];
@@ -51,8 +55,69 @@ const compare = (a: Finding, b: Finding, key: SortKey): number => {
 
 function matchesQuery(f: Finding, q: string): boolean {
   if (!q) return true;
-  const hay = [f.title, f.rule_id, f.file, f.module, f.owasp ?? '', f.st011 ?? ''].join(' ').toLowerCase();
+  const hay = [f.title, f.rule_id, f.file, f.repository, f.module, f.owasp ?? '', f.st011 ?? '']
+    .join(' ')
+    .toLowerCase();
   return hay.includes(q);
+}
+
+/** One option per scanned repository; duplicate display names get a short id suffix so they stay distinguishable. */
+export function projectOptions(findings: Finding[]): Option[] {
+  const byId = new Map<string, string>();
+  for (const f of findings) byId.set(f.repository_id, f.repository);
+  const counts = new Map<string, number>();
+  for (const name of byId.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...byId]
+    .map(([id, name]) => ({ value: id, label: (counts.get(name) ?? 0) > 1 ? `${name} (${id.slice(0, 8)})` : name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** Modules within the selected project, or every project/module pair when no project is selected. */
+export function moduleOptions(findings: Finding[], project: string): Option[] {
+  const opts = new Map<string, string>();
+  for (const f of findings) {
+    if (project !== ALL && f.repository_id !== project) continue;
+    opts.set(moduleKeyOf(f), project === ALL ? `${f.repository} / ${f.module}` : f.module);
+  }
+  return [...opts].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+}
+
+function FilterSelect({ label, value, options, onChange }: {
+  label: string;
+  value: string;
+  options: Option[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="fselect">
+      <span>{label}</span>
+      <select
+        value={value}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === ALL || options.some((o) => o.value === v)) onChange(v);
+        }}
+      >
+        <option value={ALL}>All</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+// The `value` prop of ix-key-value is ellipsized in shadow DOM; the custom-value slot lets long text wrap.
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <IxKeyValue label={label} labelPosition="left">
+      <span slot="custom-value" className="kv-wrap" title={value}>
+        {value}
+      </span>
+    </IxKeyValue>
+  );
 }
 
 function FindingDetail({ finding, onClose }: { finding: Finding; onClose: () => void }) {
@@ -75,12 +140,13 @@ function FindingDetail({ finding, onClose }: { finding: Finding; onClose: () => 
           </IxPill>
         </div>
         <IxKeyValueList striped>
-          <IxKeyValue label="Rule" value={finding.rule_id} labelPosition="left" />
-          <IxKeyValue label="OWASP" value={finding.owasp ?? 'Unclassified'} labelPosition="left" />
-          <IxKeyValue label="ST011" value={finding.st011 ?? '–'} labelPosition="left" />
-          <IxKeyValue label="Location" value={locationOf(finding)} labelPosition="left" />
-          <IxKeyValue label="Module" value={finding.module} labelPosition="left" />
-          <IxKeyValue label="First seen" value={formatDate(finding.first_seen)} labelPosition="left" />
+          <DetailRow label="Rule" value={finding.rule_id} />
+          <DetailRow label="OWASP" value={finding.owasp ?? 'Unclassified'} />
+          <DetailRow label="ST011" value={finding.st011 ?? '–'} />
+          <DetailRow label="Location" value={locationOf(finding)} />
+          <DetailRow label="Project" value={finding.repository} />
+          <DetailRow label="Module" value={finding.module} />
+          <DetailRow label="First seen" value={formatDate(finding.first_seen)} />
         </IxKeyValueList>
         <h3 className="section-label">Snippet (masked)</h3>
         {finding.snippet ? (
@@ -102,24 +168,34 @@ export function FindingsPage() {
   const [query, setQuery] = useState('');
   const [area, setArea] = useState(ALL);
   const [severity, setSeverity] = useState(ALL);
+  const [project, setProject] = useState(ALL);
   const [module, setModule] = useState(ALL);
   const [status, setStatus] = useState<string>('open');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
-  const modules = useMemo(() => [...new Set((data ?? []).map((f) => f.module))].sort(), [data]);
+  const projects = useMemo(() => projectOptions(data ?? []), [data]);
+  const modules = useMemo(() => moduleOptions(data ?? [], project), [data, project]);
+  const showProject = project === ALL && projects.length > 1;
   const q = query.trim().toLowerCase();
+
+  const changeProject = (v: string) => {
+    setProject(v);
+    setModule(ALL);
+    setSelectedKey(null);
+  };
 
   const filtered = useMemo(
     () =>
       (data ?? []).filter(
         (f) =>
+          (project === ALL || f.repository_id === project) &&
           (area === ALL || f.area === area) &&
           (severity === ALL || f.severity === severity) &&
-          (module === ALL || f.module === module) &&
+          (module === ALL || moduleKeyOf(f) === module) &&
           (status === ALL || statusOf(f) === status) &&
           matchesQuery(f, q),
       ),
-    [data, area, severity, module, status, q],
+    [data, project, area, severity, module, status, q],
   );
   const cmp = useCallback(compare, []);
   const { sorted, sort, toggle } = useSort(filtered, 'severity' as SortKey, cmp);
@@ -130,24 +206,12 @@ export function FindingsPage() {
       <PageHeader title="Findings" subtitle="Confirmed issues in code, dependencies and configuration" />
       <div className="page">
         <div className="toolbar" role="group" aria-label="Filter findings">
+          <FilterSelect label="Project" value={project} options={projects} onChange={changeProject} />
           <SearchBox label="Search findings" placeholder="Search title, rule, file…" value={query} onChange={setQuery} />
           <ChipFilter label="Severity" value={severity} options={SEVERITIES.map((s) => ({ value: s, label: cap(s) }))} onChange={setSeverity} />
           <ChipFilter label="Area" value={area} options={AREAS} onChange={setArea} />
           <ChipFilter label="Status" value={status} options={STATUSES.map((s) => ({ value: s, label: cap(s) }))} onChange={setStatus} />
-          <label className="fselect">
-            <span>Module</span>
-            <select value={module} onChange={(e) => {
-                const v = e.target.value;
-                if (v === ALL || modules.includes(v)) setModule(v);
-              }}>
-              <option value={ALL}>All</option>
-              {modules.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FilterSelect label="Module" value={module} options={modules} onChange={setModule} />
           <span className="result-count" role="status">
             {sorted.length} of {data?.length ?? 0} findings
           </span>
@@ -165,6 +229,7 @@ export function FindingsPage() {
                     <SortHeader label="Issue" sortKey="title" sort={sort} onSort={toggle} />
                     <th>Location</th>
                     <SortHeader label="Area" sortKey="area" sort={sort} onSort={toggle} />
+                    {showProject && <SortHeader label="Project" sortKey="project" sort={sort} onSort={toggle} />}
                     <SortHeader label="Module" sortKey="module" sort={sort} onSort={toggle} />
                     <SortHeader label="Status" sortKey="status" sort={sort} onSort={toggle} />
                   </tr>
@@ -196,7 +261,8 @@ export function FindingsPage() {
                           <small>{f.rule_id}</small>
                         </td>
                         <td className="mono">{locationOf(f)}</td>
-                        <td>{f.area}</td>
+                        <td>{AREA_LABEL[f.area]}</td>
+                        {showProject && <td>{f.repository}</td>}
                         <td>{f.module}</td>
                         <td>{statusOf(f)}</td>
                       </tr>

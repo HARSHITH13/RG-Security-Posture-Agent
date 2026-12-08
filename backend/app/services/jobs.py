@@ -18,7 +18,7 @@ from app.core.models import Advisory, Confidence, ScanResult
 from app.db import repo
 from app.db.session import scoped
 from app.engines.ingest.classify_llm import classify_with_llm
-from app.engines.ingest.pipeline import IngestOutcome, run_ingest
+from app.engines.ingest.pipeline import IngestOutcome, drop_cross_source_duplicates, run_ingest
 from app.engines.matching.matcher import match_advisories
 from app.engines.scanner.extract import extract_archive
 from app.engines.scanner.orchestrator import scan
@@ -143,11 +143,13 @@ def ingest_job(run_key: str | None = None, settings: Settings | None = None,
         if run_id is None:
             run_id = repo.start_ingest_run(conn, run_key)
         etag, last_modified = repo.feed_validators(conn)
+        live = not settings.ingest_fixture_mode
+        cve_cache = repo.fresh_cve_facts(conn, settings.cve_cache_hours) if live and run_id is not None else {}
     if run_id is None:
         return IngestJobOutcome(run_key, "skipped", None, {"reason": "run already succeeded"})
-    live = not settings.ingest_fixture_mode
     try:
-        outcome = run_ingest(settings, etag=etag if live else None, last_modified=last_modified if live else None)
+        outcome = run_ingest(settings, etag=etag if live else None, last_modified=last_modified if live else None,
+                             cve_cache=cve_cache)
     except Exception as exc:
         with scoped("ingest") as conn:
             repo.finish_ingest_run(conn, run_id, "failed", {}, type(exc).__name__)
@@ -158,14 +160,19 @@ def ingest_job(run_key: str | None = None, settings: Settings | None = None,
             repo.finish_ingest_run(conn, run_id, "not_modified", {"items": 0}, etag=outcome.etag,
                                    last_modified=outcome.last_modified)
         return IngestJobOutcome(run_key, "not_modified", outcome, {})
+    with scoped("ingest") as conn:
+        owners = repo.advisory_hashes_by_cve(conn, sorted({c for a in outcome.advisories for c in a.cves}))
+    outcome.advisories, dropped = drop_cross_source_duplicates(outcome.advisories, owners)
+    outcome.duplicates_cross_source += dropped
     llm_classified = _classify_unresolved(outcome.advisories, settings)
     with scoped("ingest") as conn:
         persisted = repo.persist_advisories(conn, outcome.advisories)
         stats: dict[str, Any] = {
             "items_total": outcome.items_total, "duplicates_in_feed": outcome.duplicates_in_feed,
+            "duplicates_cross_source": outcome.duplicates_cross_source,
             "advisories_new": persisted["new"], "advisories_updated": persisted["updated"],
             "errors": len(outcome.errors), "fixture_mode": settings.ingest_fixture_mode,
-            "llm_classified": llm_classified,
+            "llm_classified": llm_classified, "sources": outcome.source_stats, "enrichment": outcome.enrichment,
         }
         repo.finish_ingest_run(conn, run_id, "succeeded", stats, etag=outcome.etag, last_modified=outcome.last_modified)
     if rematch:

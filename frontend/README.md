@@ -26,7 +26,8 @@ Pages are centred at max 1600 px with 16 px gutters; every page uses the same `P
 - **Overview** (dashboard-first, heatmap above the fold at 1366×768) — slim dismissible mock-mode bar; one-row
   *posture band*: score gauge + readiness pill + "How is this calculated?" info button (`IxModal`) | 4 clickable KPI tiles
   (open findings, zero-day matches with alarm accent, advisories today, components) | primary **Scan** (opens the source
-  dialog) + secondary **Ingest now**. Below: full-width heatmap (modules as rows × APP/DEP/CFG/THREAT columns; each
+  dialog) + secondary **Ingest now**. Below: full-width heatmap (modules as rows × APP/DEP/SECRETS-CRYPTO/THREAT columns,
+  where SECRETS/CRYPTO is the display label for area key `CFG`; each
   cell shows icon + status text + score + item count) with an `IxModal` drill-down, then *Top risks* | OWASP | ST011 bars.
 - **Findings** — toolbar with search, filter chips (severity, area, status), module select and result count; dense zebra
   table (severity as coloured left border + pill); detail pane on the right (rule, OWASP, ST011, file:line, masked

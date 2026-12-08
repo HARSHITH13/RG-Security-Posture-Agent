@@ -36,7 +36,8 @@ def scan_result() -> ScanResult:
 
 @pytest.fixture(scope="module")
 def ingest() -> IngestOutcome:
-    settings = get_settings()
+    # Ground truth covers the THN fixture feed; KEV/GHSA source items are covered by unit tests.
+    settings = get_settings().model_copy(update={"ingest_sources": ["thn"]})
     return run_ingest(settings, transport=FixtureTransport(settings.fixtures_dir))
 
 

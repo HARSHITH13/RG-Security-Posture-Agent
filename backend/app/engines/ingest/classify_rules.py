@@ -81,6 +81,12 @@ def classify(adv: Advisory) -> Advisory:
             if owasp:
                 votes[owasp] += 1
                 first_seen.setdefault(owasp, len(first_seen))
+    if not votes:  # e.g. GHSA without a CVE, or NVD unavailable: use the CWEs stated by the source itself
+        for cwe in adv.source_cwes:
+            owasp = cwe_map.get(cwe)
+            if owasp:
+                votes[owasp] += 1
+                first_seen.setdefault(owasp, len(first_seen))
     if votes:
         adv.owasp_id = max(votes, key=lambda k: (votes[k], -first_seen[k]))
         evidence["owasp"] = {"by": "cwe", "votes": dict(votes)}
@@ -100,6 +106,8 @@ def classify(adv: Advisory) -> Advisory:
 
     # Severity: max CVSS; KEV forces at least high; estimated when no CVSS.
     scores = [f.cvss for f in adv.cve_facts.values() if f.cvss is not None]
+    if not scores and adv.source_cvss is not None:
+        scores = [adv.source_cvss]
     if scores:
         adv.cvss = max(scores)
         adv.severity = Severity.from_cvss(adv.cvss)
@@ -109,6 +117,9 @@ def classify(adv: Advisory) -> Advisory:
         adv.severity_estimated = True
     if kev_hits and adv.severity is not None and adv.severity.rank < Severity.HIGH.rank:
         adv.severity = Severity.HIGH
+    elif kev_hits and adv.severity is None:  # exploited in the wild but no CVSS yet (e.g. new KEV entry)
+        adv.severity = Severity.HIGH
+        adv.severity_estimated = True
 
     adv.classified_by = "rules"
     adv.classification_confidence = Confidence.HIGH if votes or kev_hits else Confidence.MEDIUM

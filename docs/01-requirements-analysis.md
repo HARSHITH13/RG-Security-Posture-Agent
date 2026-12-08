@@ -2,7 +2,7 @@
 
 ## 1. Problem in one sentence
 
-RG+ has no single live view of its security exposure. The product continuously scans RG+ code and Azure estate, correlates it with daily vulnerability reports (The Hacker News + open CVE sources), shows the result as a permission-aware heatmap and relationship graph, and answers questions through a grounded chat copilot and an MCP server.
+RG+ has no single live view of its security exposure. The product continuously scans RG+ code and Azure estate, correlates it with daily vulnerability reports (The Hacker News, CISA KEV and GitHub advisories, enriched from open CVE sources), shows the result as a permission-aware heatmap and relationship graph, and answers questions through a grounded chat copilot and an MCP server.
 
 **Success criterion (brief section 2):** an engineer opens one screen and, in under one minute, sees (a) the weakest areas, (b) which of today's advisories touch RG+, and (c) a remediation plan from chat.
 
@@ -23,7 +23,7 @@ IDs are referenced throughout the design and the test plan.
 ### 3.1 Heatmap and dashboard (brief section 3.1, section 5)
 | ID | Requirement |
 |----|-------------|
-| FR-HM-1 | Heatmap rows = 4 areas (APP, DEP, CFG, THREAT); columns = RG+ modules/services in the user's scope |
+| FR-HM-1 | Heatmap rows = 4 areas (APP, DEP, CFG, THREAT); columns = RG+ modules/services in the user's scope. The CFG key comes from the brief but is shown as **SECRETS/CRYPTO** ("Secrets, crypto & misconfiguration") because it covers hard-coded credentials (OWASP A07), weak crypto/TLS (A02) and insecure defaults (A05), not only config files |
 | FR-HM-2 | Each cell has status Compliant / At risk / Gap (and N/A when no data) plus a numeric score |
 | FR-HM-3 | Clicking a cell drills down to the underlying findings or matches |
 | FR-DB-1 | Posture score + readiness status (Healthy / Watch / At risk) |
@@ -38,12 +38,12 @@ IDs are referenced throughout the design and the test plan.
 ### 3.2 Vulnerability intelligence (brief section 3.2)
 | ID | Requirement |
 |----|-------------|
-| FR-IN-1 | Daily pull from The Hacker News RSS; manual trigger via `POST /api/ingest` |
-| FR-IN-2 | Never re-store a seen item (idempotent on canonical URL / GUID) |
+| FR-IN-1 | Daily pull from the advisory sources (configurable via `RGSEC_INGEST_SOURCES`, default all three): The Hacker News RSS (news), the CISA KEV catalogue (entries added in the last 30 days) and GitHub-reviewed security advisories (GHSA, last 7 days, npm/PyPI/Maven/NuGet/Go only); manual trigger via `POST /api/ingest`. One unavailable source does not fail the run |
+| FR-IN-2 | Never re-store a seen item (idempotent on canonical URL / GUID). A KEV/GHSA entry whose CVEs are all already covered by another advisory (e.g. a THN report) is dropped as a cross-source duplicate |
 | FR-IN-3 | Store URL, title, summary, published, first_seen, CVE ids, OWASP 2021 category, zero-day/actively-exploited flag, severity, affected products |
 | FR-IN-4 | Classification by rules then LLM; explicit handling for reports without a CVE |
 | FR-IN-5 | Respect the source: feed only, conditional GET, cache, low rate |
-| FR-IN-6 | Enrich CVE facts from NVD, CISA KEV, OSV, GitHub Advisories (enrichment, not replacement) |
+| FR-IN-6 | Enrich CVE facts from NVD, CISA KEV, OSV, GitHub Advisories (enrichment, not replacement). NVD is enrichment-only (not an advisory source) |
 
 ### 3.3 Inventory and matching (brief section 3.3)
 | ID | Requirement |
@@ -177,11 +177,11 @@ Derived entities that the brief implies but does not name: `ScanRun`, `IngestRun
 | A3 | Only the ST011 rule-id list may be shared. Rule texts are summarised internally |
 | A4 | An SDC LLM Gateway API key is available to the team and the gateway is reachable from the App Service egress |
 | A5 | "Module" = a top-level deployable unit in a repo (detected from manifests, or declared in `.rgsec.yaml`) |
-| A6 | Hacker News fixture feed is available as offline fallback |
+| A6 | Recorded fixtures for all advisory sources (THN feed, KEV catalogue, GHSA page) and enrichment APIs are available as offline fallback |
 
 ## 9. Open questions (to raise with organisers)
 
-1. Is commercial use of The Hacker News RSS permitted? (Licensing: link-out + attribution only until confirmed.)
+1. Is commercial use of The Hacker News RSS permitted? (Licensing: link-out + attribution only until confirmed. CISA KEV is US-government public data and GHSA is CC-BY-4.0, so the product keeps working with THN disabled via `RGSEC_INGEST_SOURCES`.)
 2. Official ST011 rule-id list and short titles. Confirm template ids (3010, 3020, 5010, 8025, 2025, 1040).
 3. Is code-snippet sharing with the SDC LLM Gateway acceptable per tenant? (Default: off. Current approval: advisory text + finding metadata only.)
 4. Ticketing target for confirmed drafts: Azure Boards (default) or GitHub Issues?

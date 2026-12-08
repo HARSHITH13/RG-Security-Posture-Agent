@@ -68,16 +68,17 @@ def _where(comp: ComponentUse) -> str:
 def _evaluate_product(adv: Advisory, prod: AffectedProduct, comp: ComponentUse) -> _Candidate | None:
     label = f"{comp.name} {comp.version}" if comp.version else comp.name
     where = _where(comp)
-    source_label = {"osv": "OSV", "nvd": "NVD"}.get(prod.source, prod.source)
+    source_label = {"osv": "OSV", "ghsa": "GHSA", "nvd": "NVD"}.get(prod.source, prod.source)
     ref = f" {prod.advisory_ref}" if prod.advisory_ref else ""
+    ecosystem_ranges = prod.source in ("osv", "ghsa")
 
-    if prod.source in ("osv", "nvd") and prod.ranges:
-        step_hit = 1 if prod.source == "osv" else 3
+    if prod.source in ("osv", "ghsa", "nvd") and prod.ranges:
+        step_hit = 1 if ecosystem_ranges else 3
         if comp.version is None:
             return _Candidate(6, Confidence.MEDIUM, "unknown",
                               f"{comp.name}{where} is named in {source_label}{ref} but the deployed version is unknown "
                               f"(unpinned) — verify", {"source": prod.source})
-        affected, rng = evaluate(comp.ecosystem if prod.source == "osv" else None, comp.version, prod.ranges)
+        affected, rng = evaluate(comp.ecosystem if ecosystem_ranges else None, comp.version, prod.ranges)
         if affected:
             assert rng is not None
             return _Candidate(step_hit, Confidence.HIGH, "affected",
@@ -143,7 +144,8 @@ def match_advisories(advisories: list[Advisory], components: list[ComponentUse])
             best = _pick(cands)
             confidence = best.confidence or Confidence.HIGH
             verdict, reason = best.verdict, best.reason
-            if not adv.cves and verdict != "not_affected":
+            # No CVE and no authoritative range evidence (news-only report) -> capped and labelled "verify".
+            if not adv.cves and verdict != "not_affected" and best.step not in AUTHORITATIVE_STEPS:
                 if confidence == Confidence.HIGH:
                     confidence = Confidence.MEDIUM
                 verdict = "unknown"

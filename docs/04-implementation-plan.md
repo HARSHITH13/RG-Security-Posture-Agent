@@ -21,7 +21,7 @@ rgsec/
 │   │   ├── engines/
 │   │   │   ├── scanner/              # orchestrator, extract.py (zip-slip guard), modules.py, analyzers/{semgrep,secrets,config,manifests}
 │   │   │   ├── inventory/            # parsers/*, arm_mapper.py, manual_inventory.py, purl/cpe utils
-│   │   │   ├── ingest/               # feed.py, dedupe.py, extract.py, enrich/{nvd,kev,osv,ghsa,epss}.py, classify_rules.py, classify_llm.py
+│   │   │   ├── ingest/               # feed.py (THN RSS), sources.py (KEV + GHSA sources), pipeline.py (multi-source + cross-source dedupe), enrich.py (NVD/KEV/OSV), transport.py, classify_rules.py, classify_llm.py
 │   │   │   ├── matching/             # candidates.py, versions.py (univers), matcher.py, reasons.py
 │   │   │   └── scoring/              # cells.py, posture.py
 │   │   ├── adapters/                 # arm.py, github.py, ado.py, blob.py, queue.py, llm/gateway.py
@@ -36,7 +36,7 @@ rgsec/
 │       ├── integration/              # API + Postgres (testcontainers), RLS isolation, graph queries, MCP contract
 │       ├── regression/               # seeded sample repo → golden findings/matches; precision/recall gate
 │       ├── perf/                     # graph p95 on synthetic 500k edges; scan time on mid-size repo
-│       └── fixtures/                 # thn feed xml, nvd/osv/kev json snapshots, sample inventories
+│       └── fixtures/                 # thn feed xml, kev catalogue + ghsa advisories page, nvd/osv json snapshots, sample inventories
 ├── cli/                              # rgsec CLI (scan local, upload, mcp --stdio) — reuses backend engines
 ├── frontend/
 │   ├── package.json, package-lock.json
@@ -91,6 +91,7 @@ The brief notes that the launch track needs 36–48 h, or two phases with graph 
 | 1.5 | Scan orchestrator (parallel), fingerprinting, persist, incremental cache | 2 | 1.2–1.4, 0.3 |
 | 1.6 | Feed fetch + dedupe + CVE extraction + ingest_run tracking (fixture mode) | 3 | 0.3 |
 | 1.7 | Enrichment clients NVD/KEV/OSV (+ cached fixtures for tests) | 3 | 1.6 |
+| 1.7a | Additional advisory sources: CISA KEV (recent entries) and GitHub reviewed advisories (GHSA) as primary sources, per-source isolation and stats, cross-source CVE dedupe, recorded fixtures | 3 | 1.7 |
 | 1.8 | Rule classifier (CWE→OWASP, keywords, KEV, CVSS) + no-CVE path | 3 | 1.7 |
 | 1.9 | Matcher (candidates, univers ranges, confidence ladder, reasons) + unit tests | 3 | 1.4, 1.7 |
 | 1.10 | Scoring (cells, posture, readiness) from config | 3 | 1.5, 1.9 |
@@ -187,11 +188,11 @@ The product uses the Siemens SDC LLM Gateway (`https://llm.sdc.siemens.cloud`, p
 |-------|------|---------|------|
 | Unit: rules | Each rule: ≥ 2 positive, ≥ 2 negative fixtures. Severity adjustments | pytest, Semgrep `--test` | 100 % rules covered |
 | Unit: matching | Version ranges per ecosystem (npm semver, PEP 440, Maven, NuGet), fixed-version logic, confidence ladder, reason text, no-CVE path | pytest + parametrised tables | All pass |
-| Unit: ingest | Dedupe idempotency (ingest same feed twice → 0 new), canonical URL, CVE regex, classifier tables, LLM schema fallback | pytest, recorded fixtures | All pass |
+| Unit: ingest | Dedupe idempotency (ingest same feed twice → 0 new), canonical URL, CVE regex, classifier tables, LLM schema fallback, KEV window/GHSA range parsing, cross-source dedupe, one failing source does not fail the run | pytest, recorded fixtures | All pass |
 | Unit: scoring | Cell status boundaries, posture cap with zero-day | pytest | All pass |
 | Integration | API + Postgres (testcontainers) + Azurite. RLS: tenant A cannot read B (direct SQL with wrong `app.tenant_id` returns 0 rows). RG filter. Role gates (Viewer cannot POST /scan) | pytest + httpx | All pass |
 | Graph | Blast radius / attack path on a fixture graph (golden output). Perf p95 < 2 s on synthetic data | pytest-benchmark | p95 < 2 s |
-| Regression | Seeded sample repo → expected findings/matches | pytest | **precision ≥ 0.85, recall ≥ 0.80** (raised as rules mature) |
+| Regression | Seeded sample repo + THN fixture feed → expected findings/matches (KEV/GHSA sources are covered by unit tests) | pytest | **precision ≥ 0.85, recall ≥ 0.80** (raised as rules mature) |
 | Contract | OpenAPI schema test (schemathesis). MCP tool schemas snapshot | schemathesis, pytest | No breaking diffs |
 | Security | Self-scan (rgsec on itself), gitleaks, pip-audit/npm audit, token-absence test, header checks | pipeline | 0 high/critical |
 | E2E smoke | Playwright: mock-mode load, heatmap drill, chat slash command. Post-deploy: `/healthz`, sign-in page reachable | Playwright | Pass |
@@ -222,7 +223,7 @@ The product uses the Siemens SDC LLM Gateway (`https://llm.sdc.siemens.cloud`, p
 | Risk | Likelihood | Impact | Mitigation |
 |------|-----------|--------|------------|
 | Organiser Entra/app-reg not ready | M | H | Own dev tenant for build. Config-only switch. Mock-user mode for UI work |
-| Venue network blocks THN | M | M | Fixture mode (organiser fixture feed), cached enrichment snapshots |
+| Venue network blocks THN | M | M | Fixture mode (organiser fixture feed), cached enrichment snapshots; KEV and GHSA sources keep ingest running when only THN is unreachable |
 | SDC LLM Gateway key, rate limit or reachability from Azure | M | M | Rule-only classification + templated slash answers. LLM optional at runtime. Check reachability during the 0.6 sandbox deploy |
 | Semgrep rule false positives | H | M | Fixtures, negative tests, test-file downgrade, regression precision gate, suppressions |
 | Graph query slowness | L | M | Depth cap, indexes, materialised exposure view, perf test early |

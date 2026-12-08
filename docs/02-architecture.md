@@ -28,11 +28,11 @@ flowchart LR
   end
 
   subgraph External[External sources — read-only]
-    THN[The Hacker News RSS]
-    NVD[NVD API]
-    KEV[CISA KEV]
-    OSV[OSV.dev]
-    GHSA[GitHub Advisories]
+    THN[The Hacker News RSS<br/>advisory source]
+    NVD[NVD API<br/>enrichment]
+    KEV[CISA KEV<br/>advisory source + enrichment]
+    OSV[OSV.dev<br/>enrichment]
+    GHSA[GitHub Advisories<br/>advisory source + enrichment]
     GH[GitHub repos]
     ADO[Azure DevOps repos + Boards]
     ARM[Azure Resource Manager<br/>as signed-in user]
@@ -74,7 +74,7 @@ flowchart LR
 | Entra ID | OIDC, app roles, OBO | Trusted IdP |
 | ARM | Subscriptions, RGs, resources as the user | Trusted, user-scoped |
 | GitHub / Azure DevOps | Repo archive fetch; Boards work item on confirmed draft | Trusted, token-scoped |
-| THN, NVD, KEV, OSV, GHSA | Advisory and CVE data | **Untrusted content** |
+| THN, KEV, GHSA (advisory sources); NVD, OSV (enrichment) | Advisory and CVE data | **Untrusted content** |
 | SDC LLM Gateway | Classification + answer composition | Siemens-internal, API key (Key Vault). Advisory text and finding metadata only, no code |
 
 ## 4. Containers (C4 L2)
@@ -122,7 +122,7 @@ flowchart TB
     ARMA[ARM client as user]
     GHA[GitHub adapter]
     ADOA[ADO adapter]
-    FEED[Feed + NVD/KEV/OSV/GHSA clients]
+    FEED[Source clients THN RSS / KEV / GHSA<br/>+ NVD/KEV/OSV enrichment]
     LLM[LLM gateway<br/>prompt registry, cost log, redaction]
     REPO[(Repositories / SQLAlchemy + RLS session)]
   end
@@ -191,8 +191,11 @@ sequenceDiagram
   participant M as match_worker
   T->>F: start (ingest_run row: running, idempotency key = date)
   F->>S: GET THN RSS (If-None-Match / If-Modified-Since)
-  F->>DB: insert new advisories ON CONFLICT (url_hash) DO NOTHING
+  F->>S: GET CISA KEV catalogue (entries added in last 30 days)
+  F->>S: GET GitHub reviewed advisories (published in last 7 days)
   F->>S: enrich CVEs (NVD, KEV, OSV, GHSA) — cached 24 h
+  F->>F: cross-source dedupe by CVE (THN > KEV > GHSA)
+  F->>DB: insert new advisories ON CONFLICT (url_hash) DO NOTHING
   F->>F: rules classifier (OWASP, zero-day, severity, products)
   F->>L: LLM classifier for unresolved fields (headline + summary only)
   F->>DB: update advisory, graph nodes Advisory/CVE/OWASP
@@ -203,7 +206,7 @@ sequenceDiagram
   F->>DB: ingest_run: succeeded / failed (+ error class)
 ```
 
-Retries: Functions retry policy (exponential, 5 attempts) plus a per-source circuit breaker. A failed run sets `ingest_run.status = failed`, which `/api/overview` exposes as `ingest_health` for the dashboard banner. An App Insights alert also fires.
+Retries: Functions retry policy (exponential, 5 attempts) plus a per-source circuit breaker. Each source is isolated: one failing source is recorded in `ingest_run.source_stats.sources.<name>.status = failed` while the others continue; the run fails only if every enabled source fails. A failed run sets `ingest_run.status = failed`, which `/api/overview` exposes as `ingest_health` for the dashboard banner. An App Insights alert also fires.
 
 ### 6.4 Chat (FR-CH-*)
 

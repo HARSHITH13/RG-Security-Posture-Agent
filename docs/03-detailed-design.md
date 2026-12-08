@@ -58,7 +58,7 @@ finding(tenant_id, id, scan_run_id, module_id, rule_id, severity, confidence, fi
 suppression(tenant_id, fingerprint, reason, created_by_oid, expires_at)
 
 -- intelligence (shared, SYSTEM tenant)
-advisory(tenant_id = SYSTEM, id, source /* thn|nvd|kev|osv|ghsa */, url, url_hash char(64) unique, title, summary varchar(600),
+advisory(tenant_id = SYSTEM, id, source /* thn|kev|ghsa — the advisory source; nvd/osv are enrichment only */, url, url_hash char(64) unique, title, summary varchar(600),
          published_at, first_seen_at, severity, cvss numeric, owasp_id, is_zero_day bool, actively_exploited bool,
          products jsonb /* [{vendor,product,ecosystem,purl?,affected_range?,fixed_version?}] */,
          classified_by /* rules|llm|rules+llm */, classification_confidence, enrichment jsonb, last_enriched_at)
@@ -76,7 +76,7 @@ graph_node(tenant_id, id, type, natural_key, label, props jsonb, rg_ids uuid[], 
 graph_edge(tenant_id, id, src_id, dst_id, rel, confidence, evidence jsonb, source, first_seen, last_seen, valid_from, valid_to, rg_ids uuid[])
 
 -- operations
-ingest_run(id, run_key text unique /* yyyy-mm-dd or manual-uuid */, status, source_stats jsonb, error_class, started_at, finished_at)
+ingest_run(id, run_key text unique /* yyyy-mm-dd or manual-uuid */, status, source_stats jsonb /* totals + sources.{thn,kev,ghsa}.{status,items,advisories} */, error_class, feed_etag, feed_last_modified /* THN validators */, started_at, finished_at)
 posture_snapshot(tenant_id, taken_at, scope_hash, score, cells jsonb)                 -- trend
 draft(tenant_id, id, kind /* ticket|pr */, payload jsonb, status /* draft|confirmed|rejected */, created_by_oid, confirmed_by_oid, external_ref)
 audit_event(tenant_id, id, at, actor_oid, actor_type /* user|agent|service */, action, target, scope_rg_ids, args_hash, result, trace_id)  -- append-only
@@ -198,7 +198,7 @@ FastMCP (official `mcp` Python SDK) mounted at `/mcp` (streamable HTTP). The `rg
 | `get_posture_summary` | Viewer | `{rgs?: string[]}` | score, readiness, KPIs, top 3 gaps |
 | `get_heatmap` | Viewer | `{rgs?}` | areas × modules with status/score |
 | `list_findings` | Viewer | `{area?, module?, severity_min?, limit≤200}` | findings with rule/ST011/OWASP/file:line |
-| `list_advisories` | Viewer | `{since?, zero_day?, limit≤100}` | advisories; `title`/`summary` wrapped as `{"untrusted_text": "...", "source": "thehackernews.com"}` |
+| `list_advisories` | Viewer | `{since?, zero_day?, limit≤100}` | advisories; `title`/`summary` wrapped as `{"untrusted_text": "...", "source": "<thehackernews.com \| cisa.gov \| github.com>"}` (per `advisory.source`) |
 | `check_exposure` | Viewer | `{component: string, version?: string, ecosystem?: string}` | `{exposed: bool, matches[{advisory, cves, confidence, verdict, reason}], where[{module, resource, rg}]}` |
 | `get_blast_radius` | Viewer | `{advisory_id? , cve?: "CVE-\\d{4}-\\d{4,}"}` | RGs, repos, modules, resources, teams, paths with edge evidence |
 | `scan_source` | Scanner | `{kind, ref, branch?}` | `{scan_id, status}` |
@@ -225,6 +225,8 @@ Module discovery: each directory with a manifest (`package.json`, `pyproject.tom
 Licensing: Semgrep registry rules are not used (Semgrep Rules License restricts commercial SaaS use). Our rule pack is written in-house. Semgrep CLI is LGPL-2.1 and used as an external process. gitleaks is MIT.
 
 ### 5.2 Initial rule catalog (ST011 ids to confirm with organisers)
+
+Area `CFG` keeps the brief's key in rule ids, the API and the database, but the UI labels it **SECRETS/CRYPTO** ("Secrets, crypto & misconfiguration"): its rules span OWASP A07 (credentials), A02 (crypto/TLS) and A05 (misconfiguration), and many hits are in source code rather than config files.
 
 | Rule id | Area | Detects | OWASP 2021 | ST011 | Base sev |
 |---------|------|---------|------------|-------|----------|
@@ -278,23 +280,32 @@ Alias table (`component.aliases`) maps names used in news ("Log4j", "Apache Log4
 ## 7. Ingest and classification
 
 ### 7.1 Fetch
-- Feed: `https://feeds.feedburner.com/TheHackersNews` (THN's official RSS). One scheduled request per day plus manual (rate-limited). `ETag`/`Last-Modified` are persisted, a `User-Agent` identifies the product with a contact address, and the timeout is 20 s. Fallback: fixture feed (`fixtures/thn/*.xml`) when `INGEST_FIXTURE_MODE=true`.
-- Stored: title, link, published, **summary truncated to 600 chars** (feed description, HTML stripped), attribution "Source: The Hacker News" + link. No article bodies are fetched or republished.
-- Dedupe: `url_hash = sha256(canonical_url)` (lowercase host, strip `utm_*`, fragment). `INSERT … ON CONFLICT DO NOTHING`. The feed GUID is a secondary key.
+Sources are enabled by `RGSEC_INGEST_SOURCES` (JSON list, allowlist `thn`, `kev`, `ghsa`; default all). Fetch URLs are fixed in code (only the THN feed URL is configurable), all calls use HTTPS with certificate verification, a 20 s timeout, retries with exponential backoff and a `User-Agent` with a contact address. Each source is fetched and parsed independently: a failing source is recorded as `failed` in `ingest_run.source_stats.sources` and the run continues; the run fails only when every enabled source fails. Fallback: recorded fixtures (`fixtures/thn/feed.xml`, `fixtures/kev/known_exploited_vulnerabilities.json`, `fixtures/ghsa/advisories.json`) when `RGSEC_INGEST_FIXTURE_MODE=true`.
+
+| Source (`advisory.source`) | Endpoint | Window / volume | Advisory URL and attribution | Pre-filled facts |
+|---|---|---|---|---|
+| `thn` — The Hacker News | `https://feeds.feedburner.com/TheHackersNews` (official RSS); conditional GET with persisted `ETag`/`Last-Modified` | whole feed, one request per day + manual (rate-limited) | article link; "Source: The Hacker News" | none (CVEs extracted from text) |
+| `kev` — CISA Known Exploited Vulnerabilities | `https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json` (same download is reused for KEV enrichment) | entries with `dateAdded` within `RGSEC_KEV_LOOKBACK_DAYS` (default 30) of the catalogue `dateReleased` | `https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=<CVE>`; "Source: CISA Known Exploited Vulnerabilities catalog" | CVE, CWEs; title = vulnerability name, summary = short description + required action + due date + ransomware use |
+| `ghsa` — GitHub Advisory Database | `https://api.github.com/advisories?type=reviewed&published=>=<date>&per_page=100` (optional `RGSEC_GITHUB_TOKEN` as bearer for a higher rate limit) | reviewed, non-withdrawn advisories published within `RGSEC_GHSA_LOOKBACK_DAYS` (default 7); one page of 100 (`truncated` flag in stats); only advisories affecting npm, PyPI, Maven, NuGet or Go | `https://github.com/advisories/<GHSA-id>` (built from the validated id, never taken from the payload); "Source: GitHub Advisory Database" | CVE(s), CWEs, CVSS v4/v3, products with purl + version ranges parsed from `vulnerable_version_range` (`>=`→introduced, `>`→after, `<`→fixed, `<=`→last_affected, `=`→exact) |
+
+- Stored: title, link, published, **summary truncated to 600 chars** (HTML stripped), attribution per source + link. No article bodies are fetched or republished. Identifiers (CVE, CWE, GHSA) are allowlist-validated before use.
+- Dedupe: `url_hash = sha256(canonical_url)` (lowercase host, strip `utm_*`, fragment). `INSERT … ON CONFLICT DO NOTHING`. The feed GUID (`kev:<CVE>`, GHSA id) is a secondary key.
+- Cross-source dedupe by CVE, in priority order THN → KEV → GHSA: a KEV or GHSA item is dropped when **every** CVE it names is already linked to a *different* advisory, in the same run or already persisted (re-ingesting the same catalogue entry still refreshes it). THN reports are never dropped. GHSA items without a CVE are always kept. Counts are reported as `duplicates_cross_source`.
 
 ### 7.2 Extraction and enrichment
-1. CVE regex `CVE-\d{4}-\d{4,7}` over title + summary.
-2. For each CVE: NVD 2.0 API (CVSS, CPE configurations with version ranges), CISA KEV JSON (actively exploited, date added), OSV (`/v1/vulns/CVE-…` → ecosystems, purls, `ranges` with `fixed`), GHSA (via OSV aliases), FIRST EPSS (bonus prioritisation). Cached 24 h in `cve`. Nightly KEV/OSV refresh also re-evaluates older advisories.
-3. Products: (a) from enrichment CPE/purl, (b) a dictionary matcher on the alias table, (c) LLM extraction (title + summary) returning `[{vendor, product, version_hint, fixed_version_hint}]` with a JSON schema.
+1. CVE regex `CVE-\d{4}-\d{4,7}` over title + summary, merged with the CVEs pre-filled by KEV/GHSA.
+2. For each CVE: NVD 2.0 API (CVSS, CPE configurations with version ranges), CISA KEV JSON (actively exploited, date added), OSV (`/v1/vulns/CVE-…` → ecosystems, purls, `ranges` with `fixed`), GHSA (via OSV aliases), FIRST EPSS (bonus prioritisation). Cached 24 h in `cve` (`RGSEC_CVE_CACHE_HOURS`): CVEs with NVD data refreshed within the window are reused without network calls (KEV is re-applied from the current catalogue). Nightly KEV/OSV refresh also re-evaluates older advisories.
+   - **NVD rate limit:** 5 requests / 30 s without an API key, 50 / 30 s with one. The live transport spaces NVD requests (6.5 s, or 0.7 s with `RGSEC_NVD_API_KEY`, sent as the `apiKey` header), honours `Retry-After` on 429/503, and after 3 consecutive NVD failures skips NVD for the rest of the run (`enrichment.nvd_disabled` in the run stats). GHSA items that already state CVSS and package ranges skip NVD. Counters: `stats.enrichment.{cves, cache_hits, nvd_calls, nvd_failed, nvd_skipped}`.
+3. Products: (a) native GHSA products (source `ghsa`; OSV products with the same purl are not added again), (b) from enrichment CPE/purl, (c) a dictionary matcher on the alias table, (d) LLM extraction (title + summary) returning `[{vendor, product, version_hint, fixed_version_hint}]` with a JSON schema.
 
 ### 7.3 Classification
 | Field | Rules (first) | LLM (if unresolved) |
 |-------|---------------|---------------------|
-| OWASP 2021 | CWE from NVD → OWASP mapping table (official CWE→Top 10 mapping); else keyword table (e.g. "SQL injection"→A03, "SSRF"→A10, "deserialization"→A08, "authentication bypass"→A07, "supply chain / malicious package"→A08, "outdated / end-of-life"→A06) | Choose from enum A01–A10 or `none` + confidence |
-| Zero-day / actively exploited | KEV membership; keywords "zero-day", "0-day", "actively exploited", "exploited in the wild", "under active attack" | Boolean + confidence |
-| Severity | CVSS v3/v4 base (NVD) → critical ≥ 9, high ≥ 7, medium ≥ 4, low; KEV → at least high | Label if no CVSS, capped at `high` and marked `estimated` |
+| OWASP 2021 | CWE from NVD → OWASP mapping table (official CWE→Top 10 mapping); if no CVE CWE maps, the CWEs stated by the source (KEV `cwes`, GHSA `cwes`); else keyword table (e.g. "SQL injection"→A03, "SSRF"→A10, "deserialization"→A08, "authentication bypass"→A07, "supply chain / malicious package"→A08, "outdated / end-of-life"→A06) | Choose from enum A01–A10 or `none` + confidence |
+| Zero-day / actively exploited | KEV membership (every `kev`-source advisory); keywords "zero-day", "0-day", "actively exploited", "exploited in the wild", "under active attack" | Boolean + confidence |
+| Severity | CVSS v3/v4 base (NVD; else the GHSA-stated CVSS) → critical ≥ 9, high ≥ 7, medium ≥ 4, low; KEV → at least high (a KEV CVE without any CVSS yet → `high`, marked `estimated`) | Label if no CVSS, capped at `high` and marked `estimated` |
 
-**Reports with no CVE:** stored and classified the same way. Products come from the dictionary + LLM. Matches from them are **capped at medium confidence**, labelled `verdict = unknown` and `reason = "Named in report, no CVE / version data — verify"`. The advisory is re-enriched daily for 14 days, so a CVE assigned later upgrades the match automatically. Pure-trend articles (no product) are stored, shown in the feed, and not matched.
+**Reports with no CVE:** stored and classified the same way. Products come from the dictionary + LLM. Matches from them are **capped at medium confidence**, labelled `verdict = unknown` and `reason = "Named in report, no CVE / version data — verify"`. Exception: a GHSA advisory without a CVE carries authoritative package ranges, so its step 1–3 matches are not capped. The advisory is re-enriched daily for 14 days, so a CVE assigned later upgrades the match automatically. Pure-trend articles (no product) are stored, shown in the feed, and not matched.
 
 ## 8. Matching
 
@@ -302,7 +313,7 @@ For each `(advisory, component_use)` candidate (candidates found by purl/CPE/ali
 
 | Step | Condition | Confidence | Verdict |
 |------|-----------|-----------|---------|
-| 1 | purl match + OSV/GHSA range evaluated with `univers` → version in affected range | **high** | affected |
+| 1 | purl match + OSV/GHSA range (from OSV enrichment or a native `ghsa` advisory) evaluated with `univers` → version in affected range | **high** | affected |
 | 2 | purl match + version ≥ fixed version | — | not_affected (kept for audit, hidden by default) |
 | 3 | CPE vendor/product match + NVD version range contains version | **high** | affected |
 | 4 | Name/alias match + report states fixed version + our version < fixed | **high** (medium if alias fuzzy) | affected |
@@ -384,3 +395,5 @@ All weights live in `config/scoring.yaml`. The UI shows "How is this calculated?
 | `GITHUB_TOKEN` (private repos only; public repos need none) | KV reference | yes (KV) |
 | `ENVIRONMENT`, `AUTH_MODE` (`dev` stub only with `ENVIRONMENT=dev`), `SCAN_LOCAL_ROOT` | `prod`, `none` | no |
 | `INGEST_CRON`, `INGEST_FIXTURE_MODE`, `SCAN_LOCAL_ROOT` | — | no |
+| `INGEST_SOURCES` (JSON list, allowlist `thn`, `kev`, `ghsa`), `FEED_URL` (THN), `KEV_LOOKBACK_DAYS`, `GHSA_LOOKBACK_DAYS` (GHSA reuses `GITHUB_TOKEN` if set) | `["thn","kev","ghsa"]`, THN feedburner URL, `30`, `7` | no |
+| `NVD_API_KEY` (optional; raises the NVD limit to 50 req / 30 s), `CVE_CACHE_HOURS` | KV reference for key; `24` | key yes (KV) |

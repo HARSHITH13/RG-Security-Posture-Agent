@@ -1,5 +1,4 @@
 // REST shapes are generated from the backend contract (backend/openapi.json -> schema.gen.ts via `npm run gen:api`).
-// Graph and chat shapes stay hand-written until their endpoints exist (Phase 3 / task 2.6).
 import type { components } from './schema.gen';
 
 type Schemas = components['schemas'];
@@ -30,46 +29,11 @@ export type Verdict = Match['verdict'];
 export type FindingStatus = Finding['status'];
 export type SourceKind = ScanRequest['kind'];
 
-export type GraphNodeType =
-  | 'advisory'
-  | 'component'
-  | 'module'
-  | 'resource'
-  | 'repo'
-  | 'rg'
-  | 'finding'
-  | 'tenant'
-  | 'subscription'
-  | 'st011'
-  | 'owasp'
-  | 'cve'
-  | 'team';
-
-export interface GraphNode {
-  id: string;
-  type: GraphNodeType;
-  label: string;
-  rg?: string;
-  zero_day?: boolean;
-  props: Record<string, unknown>;
-}
-
-export interface GraphEdge {
-  from: string;
-  to: string;
-  rel: string;
-  confidence: Confidence | null;
-  evidence: Record<string, unknown> | null;
-  first_seen: string | null;
-  last_seen: string | null;
-}
-
+export type GraphNode = Schemas['GraphNode'];
+export type GraphNodeType = GraphNode['type'];
+export type GraphEdge = Schemas['GraphEdge'];
 /** GET /api/graph */
-export interface Graph {
-  nodes: GraphNode[];
-  edges: GraphEdge[];
-  paths: string[][];
-}
+export type Graph = Schemas['Graph'];
 
 export type ChatTurn = Schemas['ChatTurn'];
 export type ChatContext = Schemas['ChatContext'];

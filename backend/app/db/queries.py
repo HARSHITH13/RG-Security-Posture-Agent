@@ -13,7 +13,11 @@ from app.db import repo
 from app.engines.scoring.posture import load_scoring_config
 
 INGEST_STALE_AFTER = timedelta(hours=26)
-SOURCE_ATTRIBUTION = {"thn": "Source: The Hacker News"}
+SOURCE_ATTRIBUTION = {
+    "thn": "Source: The Hacker News",
+    "kev": "Source: CISA Known Exploited Vulnerabilities catalog",
+    "ghsa": "Source: GitHub Advisory Database",
+}
 
 
 def owasp_label(owasp_id: str | None, name: str | None) -> str | None:
@@ -54,22 +58,28 @@ def ingest_health(conn: Connection, now: datetime | None = None) -> dict[str, An
 
 
 def findings(conn: Connection, *, area: str | None, module: str | None, severity: str | None, status: str | None,
-             limit: int, offset: int) -> list[dict[str, Any]]:
+             limit: int, offset: int, repository: UUID | None = None,
+             repository_name: str | None = None) -> list[dict[str, Any]]:
     rows = conn.execute(text(
-        "SELECT f.id, f.status, f.rule_id, r.area, m.name AS module, f.severity, f.confidence, r.title, f.file, f.line,"
+        "SELECT f.id, f.status, f.rule_id, r.area, m.name AS module, m.repository_id, repo.display_name AS repository,"
+        " f.severity, f.confidence, r.title, f.file, f.line,"
         " f.snippet, r.owasp_id, o.name AS owasp_name, r.st011_id, f.first_seen FROM finding f"
         " JOIN rule r ON r.id = f.rule_id JOIN module m ON m.id = f.module_id"
+        " JOIN repository repo ON repo.id = m.repository_id"
         " LEFT JOIN owasp_category o ON o.id = r.owasp_id"
         " WHERE (CAST(:area AS text) IS NULL OR r.area = :area)"
+        " AND (CAST(:repository AS uuid) IS NULL OR m.repository_id = :repository)"
+        " AND (CAST(:repository_name AS text) IS NULL OR repo.display_name = :repository_name)"
         " AND (CAST(:module AS text) IS NULL OR m.name = :module)"
         " AND (CAST(:severity AS text) IS NULL OR f.severity = :severity)"
         " AND (CASE WHEN CAST(:status AS text) IS NULL THEN f.status <> 'fixed' ELSE f.status = :status END)"
         " ORDER BY CASE f.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,"
         " f.first_seen DESC, f.id LIMIT :limit OFFSET :offset"),
-        {"area": area, "module": module, "severity": severity, "status": status, "limit": limit,
-         "offset": offset}).mappings().all()
+        {"area": area, "repository": repository, "repository_name": repository_name, "module": module,
+         "severity": severity, "status": status, "limit": limit, "offset": offset}).mappings().all()
     return [{
         "id": str(r["id"]), "status": r["status"], "rule_id": r["rule_id"], "area": r["area"], "module": r["module"],
+        "repository_id": str(r["repository_id"]), "repository": r["repository"],
         "severity": r["severity"], "confidence": r["confidence"], "title": r["title"], "file": r["file"],
         "line": r["line"], "snippet": r["snippet"] or None, "owasp": owasp_label(r["owasp_id"], r["owasp_name"]),
         "st011": r["st011_id"], "first_seen": r["first_seen"],
@@ -99,29 +109,115 @@ def advisories(conn: Connection, *, since: datetime | None, zero_day: bool | Non
     } for r in rows]
 
 
-def matches(conn: Connection, *, module: str | None, confidence: str | None, limit: int) -> list[dict[str, Any]]:
+def matches(conn: Connection, *, module: str | None, confidence: str | None, limit: int,
+            repository_name: str | None = None) -> list[dict[str, Any]]:
     systems_module = load_scoring_config().systems_module
     rows = conn.execute(text(
         "SELECT mt.id, c.name AS component, cu.version, COALESCE(m.name, :systems) AS module, cu.resource_name,"
+        " repo.display_name AS repository,"
         " a.id AS advisory_id, a.title, a.url, mt.is_zero_day, mt.confidence, mt.verdict, mt.reason,"
         " ARRAY(SELECT ac.cve_id FROM advisory_cve ac WHERE ac.advisory_id = a.id ORDER BY ac.cve_id) AS cves"
         " FROM match mt JOIN advisory a ON a.id = mt.advisory_id"
         " JOIN component_use cu ON cu.id = mt.component_use_id JOIN component c ON c.id = cu.component_id"
         " LEFT JOIN module m ON m.id = cu.module_id"
+        " LEFT JOIN repository repo ON repo.id = m.repository_id"
         " WHERE mt.status = 'open'"
         " AND (CAST(:module AS text) IS NULL OR COALESCE(m.name, :systems) = :module)"
+        " AND (CAST(:repository_name AS text) IS NULL OR repo.display_name = :repository_name)"
         " AND (CAST(:confidence AS text) IS NULL OR mt.confidence = :confidence)"
         " ORDER BY mt.is_zero_day DESC,"
         " CASE mt.confidence WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, mt.first_seen DESC, mt.id"
         " LIMIT :limit"),
-        {"systems": systems_module, "module": module, "confidence": confidence, "limit": limit}).mappings().all()
+        {"systems": systems_module, "module": module, "repository_name": repository_name, "confidence": confidence,
+         "limit": limit}).mappings().all()
     return [{
         "id": str(r["id"]), "component": r["component"], "version": r["version"], "module": r["module"],
-        "resource": r["resource_name"],
+        "repository": r["repository"], "resource": r["resource_name"],
         "advisory": {"id": str(r["advisory_id"]), "title": r["title"], "url": r["url"]},
         "cves": list(r["cves"]), "is_zero_day": r["is_zero_day"], "confidence": r["confidence"],
         "verdict": r["verdict"], "reason": r["reason"], "kind": "advisory_match",
     } for r in rows]
+
+
+def graph(conn: Connection, *, match_limit: int, finding_limit: int) -> dict[str, Any]:
+    """Relationship graph derived from the relational tables (until the graph updater fills graph_node/graph_edge).
+    Edges point along the blast radius: advisory -> component -> module/resource -> repo/RG, and module -> finding."""
+    nodes: dict[str, dict[str, Any]] = {}
+    edges: dict[tuple[str, str, str], dict[str, Any]] = {}
+    paths: list[list[str]] = []
+
+    def node(node_id: str, type_: str, label: str, **extra: Any) -> str:
+        current = nodes.setdefault(node_id, {"id": node_id, "type": type_, "label": label, "props": {}})
+        for key, value in extra.items():
+            if value is not None and value is not False:
+                current[key] = value
+        return node_id
+
+    def edge(src: str, dst: str, rel: str, *, confidence: str | None = None, evidence: dict[str, Any] | None = None,
+             first_seen: datetime | None = None, last_seen: datetime | None = None) -> None:
+        key = (src, dst, rel)
+        if key not in edges:
+            edges[key] = {"from": src, "to": dst, "rel": rel, "confidence": confidence, "evidence": evidence,
+                          "first_seen": first_seen, "last_seen": last_seen}
+
+    match_rows = conn.execute(text(
+        "SELECT a.id AS advisory_id, a.title, a.is_zero_day AS advisory_zero_day, mt.is_zero_day, mt.confidence,"
+        " mt.verdict, mt.reason, mt.first_seen, mt.last_seen, c.id AS component_id, c.name AS component, cu.version,"
+        " m.id AS module_id, m.name AS module, repo.id AS repo_id, repo.display_name AS repo,"
+        " ar.id AS resource_id, COALESCE(ar.name, cu.resource_name) AS resource, ar.type AS resource_type,"
+        " rg.id AS rg_id, rg.name AS rg"
+        " FROM match mt JOIN advisory a ON a.id = mt.advisory_id"
+        " JOIN component_use cu ON cu.id = mt.component_use_id JOIN component c ON c.id = cu.component_id"
+        " LEFT JOIN module m ON m.id = cu.module_id LEFT JOIN repository repo ON repo.id = m.repository_id"
+        " LEFT JOIN azure_resource ar ON ar.id = cu.resource_id LEFT JOIN resource_group rg ON rg.id = ar.rg_id"
+        " WHERE mt.status = 'open'"
+        " ORDER BY mt.is_zero_day DESC, CASE mt.confidence WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,"
+        " mt.first_seen DESC, mt.id LIMIT :limit"), {"limit": match_limit}).mappings().all()
+    for r in match_rows:
+        adv = node(f"advisory:{r['advisory_id']}", "advisory", r["title"],
+                   zero_day=bool(r["is_zero_day"] or r["advisory_zero_day"]))
+        comp = node(f"component:{r['component_id']}", "component", r["component"])
+        edge(adv, comp, "affects", confidence=r["confidence"],
+             evidence={"version": r["version"], "verdict": r["verdict"], "reason": r["reason"]},
+             first_seen=r["first_seen"], last_seen=r["last_seen"])
+        path = [adv, comp]
+        if r["module_id"] is not None:
+            mod = node(f"module:{r['module_id']}", "module", r["module"])
+            edge(comp, mod, "used_by", evidence={"version": r["version"]})
+            repo_node = node(f"repo:{r['repo_id']}", "repo", r["repo"])
+            edge(mod, repo_node, "part_of")
+            path += [mod, repo_node]
+        elif r["resource"] is not None:
+            res_id = f"resource:{r['resource_id'] or r['resource']}"
+            label = f"{r['resource_type'].rsplit('/', 1)[-1]} · {r['resource']}" if r["resource_type"] else r["resource"]
+            res = node(res_id, "resource", label, rg=r["rg"])
+            edge(comp, res, "runs_on", evidence={"version": r["version"]})
+            path.append(res)
+            if r["rg_id"] is not None:
+                rg_node = node(f"rg:{r['rg_id']}", "rg", r["rg"])
+                edge(res, rg_node, "in")
+                path.append(rg_node)
+        paths.append(path)
+
+    for r in conn.execute(text(
+            "SELECT m.id, m.name, repo.id AS repo_id, repo.display_name AS repo FROM module m"
+            " JOIN repository repo ON repo.id = m.repository_id ORDER BY repo.display_name, m.name")).mappings():
+        mod = node(f"module:{r['id']}", "module", r["name"])
+        edge(mod, node(f"repo:{r['repo_id']}", "repo", r["repo"]), "part_of")
+
+    for r in conn.execute(text(
+            "SELECT f.id, f.rule_id, f.module_id, m.name AS module, f.severity, f.confidence, f.file, f.line,"
+            " f.first_seen, f.last_seen, r.title FROM finding f JOIN rule r ON r.id = f.rule_id"
+            " JOIN module m ON m.id = f.module_id WHERE f.status = 'open' AND f.severity IN ('critical', 'high')"
+            " ORDER BY CASE f.severity WHEN 'critical' THEN 0 ELSE 1 END, f.first_seen DESC, f.id LIMIT :limit"),
+            {"limit": finding_limit}).mappings():
+        mod = node(f"module:{r['module_id']}", "module", r["module"])
+        fnd = node(f"finding:{r['id']}", "finding", f"{r['rule_id']} {r['title']}",
+                   props={"severity": r["severity"], "file": r["file"], "line": r["line"]})
+        edge(mod, fnd, "has", confidence=r["confidence"], evidence={"file": r["file"], "line": r["line"]},
+             first_seen=r["first_seen"], last_seen=r["last_seen"])
+
+    return {"nodes": list(nodes.values()), "edges": list(edges.values()), "paths": paths}
 
 
 def scan_run(conn: Connection, scan_id: UUID) -> dict[str, Any] | None:

@@ -1,9 +1,10 @@
-"""Read endpoints: me, overview, findings, advisories, matches. Every query runs inside the caller's RLS scope."""
+"""Read endpoints: me, overview, findings, advisories, matches, graph. Every query runs inside the caller's RLS scope."""
 
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
@@ -14,6 +15,7 @@ from app.api.schemas import (
     Confidence,
     Finding,
     FindingStatus,
+    Graph,
     HeatmapArea,
     HeatmapCell,
     Match,
@@ -34,7 +36,7 @@ RgFilter = Annotated[str | None, Query(max_length=8000, description="Comma-separ
 AREAS: list[tuple[AreaKey, str, str]] = [
     ("APP", "Application code", "OWASP Top 10 flaws in source"),
     ("DEP", "Dependencies & supply chain", "Unpinned, outdated, untrusted"),
-    ("CFG", "Secrets, crypto & config", "Credentials, TLS, defaults"),
+    ("CFG", "Secrets, crypto & misconfiguration", "Credentials (A07), weak crypto/TLS (A02), insecure defaults (A05)"),
     ("THREAT", "Emerging threat exposure", "Matched to today's reports"),
 ]
 READINESS: dict[str, Readiness] = {"at_risk": "At risk", "watch": "Watch", "healthy": "Healthy"}
@@ -70,6 +72,7 @@ def overview(ctx: Viewer, rgs: RgFilter = None) -> Overview:
 def findings(
     ctx: Viewer,
     area: AreaKey | None = None,
+    repository: Annotated[UUID | None, Query(description="Repository (project) id")] = None,
     module: Annotated[str | None, Query(max_length=200)] = None,
     severity: Severity | None = None,
     status: FindingStatus | None = None,
@@ -79,7 +82,7 @@ def findings(
 ) -> list[dict[str, Any]]:
     with scoped("app", ctx.tenant_id, scope_rgs(ctx, rgs)) as conn:
         return queries.findings(conn, area=area, module=module, severity=severity, status=status, limit=page_size,
-                                offset=(page - 1) * page_size)
+                                offset=(page - 1) * page_size, repository=repository)
 
 
 @router.get("/advisories", response_model=list[Advisory])
@@ -104,3 +107,13 @@ def matches(
 ) -> list[dict[str, Any]]:
     with scoped("app", ctx.tenant_id, scope_rgs(ctx, rgs)) as conn:
         return queries.matches(conn, module=module, confidence=confidence, limit=limit)
+
+
+@router.get("/graph", response_model=Graph, response_model_by_alias=True)
+def graph(
+    ctx: Viewer,
+    limit: Annotated[int, Query(ge=1, le=500, description="Max open matches and findings to include")] = 100,
+    rgs: RgFilter = None,
+) -> dict[str, Any]:
+    with scoped("app", ctx.tenant_id, scope_rgs(ctx, rgs)) as conn:
+        return queries.graph(conn, match_limit=limit, finding_limit=limit)

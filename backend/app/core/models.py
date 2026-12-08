@@ -149,7 +149,7 @@ class AffectedProduct:
     # list of {"introduced": str|None, "fixed": str|None, "last_affected": str|None}
     ranges: list[dict[str, str | None]] = field(default_factory=list)
     fixed_version: str | None = None
-    source: str = "alias"  # osv | nvd | alias | llm
+    source: str = "alias"  # osv | ghsa | nvd | alias | llm
     alias_fuzzy: bool = False
     advisory_ref: str | None = None  # e.g. GHSA id
 
@@ -164,6 +164,8 @@ class CveFacts:
     epss: float | None = None
     products: list[AffectedProduct] = field(default_factory=list)
     sources: list[str] = field(default_factory=list)
+    # Set when the facts were reused from the ``cve`` table, so persisting them keeps the original refresh time.
+    refreshed_at: datetime | None = None
 
 
 @dataclass
@@ -187,6 +189,9 @@ class Advisory:
     classified_by: str = "rules"
     classification_confidence: Confidence = Confidence.MEDIUM
     classification_evidence: dict[str, Any] = field(default_factory=dict)
+    # Facts stated by a structured source itself (e.g. GHSA without a CVE); classification falls back to them.
+    source_cvss: float | None = None
+    source_cwes: list[str] = field(default_factory=list)
 
     @property
     def key(self) -> str:

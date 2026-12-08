@@ -15,7 +15,7 @@ describe('Heatmap', () => {
     // Modules are rows, areas are columns.
     expect(screen.getAllByRole('rowheader').map((r) => r.textContent)).toContain('billing-api');
     expect(screen.getAllByRole('columnheader').map((c) => c.querySelector('b')?.textContent)).toEqual(
-      expect.arrayContaining(['APP', 'DEP', 'CFG', 'THREAT']),
+      expect.arrayContaining(['APP', 'DEP', 'SECRETS/CRYPTO', 'THREAT']),
     );
     const labels = new Set(cells.map((c) => c.querySelector('.cell-label')?.textContent));
     expect(labels).toEqual(new Set(['Compliant', 'At risk', 'Gap', 'N/A']));
@@ -26,7 +26,7 @@ describe('Heatmap', () => {
   it('calls onSelect with the area and module of the clicked cell', async () => {
     const picks: unknown[] = [];
     renderWithClient(<Heatmap selection={null} onSelect={(s) => picks.push(s)} />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Secrets, crypto & config, data-layer: Gap/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Secrets, crypto & misconfiguration, data-layer: Gap/ }));
     expect(picks).toEqual([{ area: 'CFG', module: 'data-layer' }]);
   });
 });

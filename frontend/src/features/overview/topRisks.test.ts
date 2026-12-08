@@ -8,6 +8,8 @@ const finding = (over: Partial<Finding>): Finding => ({
   rule_id: 'APP-001',
   area: 'APP',
   module: 'billing-api',
+  repository_id: 'r1',
+  repository: 'sample-repo',
   severity: 'medium',
   confidence: 'high',
   title: 'Finding',

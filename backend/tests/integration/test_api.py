@@ -74,6 +74,10 @@ def test_findings_and_overview_reflect_scan(scanned: dict[str, object]) -> None:
     assert secret and secret[0]["severity"] == "critical" and secret[0]["owasp"].startswith("A07:2021")
     assert all(f["status"] != "fixed" for f in findings)
     assert {f["area"] for f in client.get("/api/findings", params={"area": "CFG"}).json()} == {"CFG"}
+    assert {f["repository"] for f in findings} == {"sample-repo"}
+    repo_id = findings[0]["repository_id"]
+    assert len(client.get("/api/findings", params={"repository": repo_id}).json()) == len(findings)
+    assert client.get("/api/findings", params={"repository": str(uuid.uuid4())}).json() == []
 
     overview = client.get("/api/overview").json()
     assert overview["scan"]["target"] == "sample-repo"
@@ -96,6 +100,22 @@ def test_fixture_ingest_produces_matches_and_is_rate_limited(scanned: dict[str, 
 
     limited = _client(tenant, ingest_manual_min_interval_s=900).post("/api/ingest")
     assert limited.status_code == 429 and int(limited.headers["retry-after"]) > 0
+
+
+def test_graph_links_advisories_to_modules_repos_and_findings(scanned: dict[str, object]) -> None:
+    client = scanned["client"]
+    assert isinstance(client, TestClient)
+    client.post("/api/ingest")
+    res = client.get("/api/graph")
+    assert res.status_code == 200
+    graph = res.json()
+    ids = {n["id"] for n in graph["nodes"]}
+    types = {n["type"] for n in graph["nodes"]}
+    assert {"advisory", "component", "module", "repo", "finding"} <= types
+    assert all(e["from"] in ids and e["to"] in ids for e in graph["edges"])
+    assert {"affects", "part_of", "has"} <= {e["rel"] for e in graph["edges"]}
+    assert graph["paths"] and all(p[0].startswith("advisory:") for p in graph["paths"])
+    assert client.get("/api/graph", params={"rgs": str(uuid.uuid4())}).json() == {"nodes": [], "edges": [], "paths": []}
 
 
 def test_other_tenant_and_foreign_rg_filter_see_nothing(scanned: dict[str, object]) -> None:
@@ -123,6 +143,15 @@ def test_chat_command_is_grounded_and_offers_a_draft(scanned: dict[str, object])
     assert res["actions"][0]["kind"] == "draft_ticket"
     fallback = client.post("/api/chat", json={"message": "what should I fix first?"}).json()
     assert fallback["mode"] == "fallback" and "not configured" in fallback["answer_markdown"]
+
+
+def test_chat_findings_accepts_project_name(scanned: dict[str, object]) -> None:
+    client = scanned["client"]
+    assert isinstance(client, TestClient)
+    res = client.post("/api/chat", json={"message": "/findings sample-repo"}).json()
+    confirmed = res["sections"]["confirmed"]
+    assert confirmed and {f["repository"] for f in confirmed} == {"sample-repo"}
+    assert {f["module"] for f in confirmed} - {"sample-repo"}
 
 
 def test_chat_llm_path_drops_invented_citations_and_logs_cost(scanned: dict[str, object], tenant: str) -> None:

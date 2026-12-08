@@ -61,6 +61,15 @@ def test_step2_not_affected_overrides_alias() -> None:
     assert (m.step, m.verdict, m.is_zero_day) == (2, "not_affected", False)
 
 
+def test_ghsa_source_ranges_are_ecosystem_aware_step1() -> None:
+    ghsa = AffectedProduct(vendor=None, product="example-md-render", ecosystem="npm", purl="pkg:npm/example-md-render",
+                           source="ghsa", ranges=[{"fixed": "3.2.1"}], advisory_ref="GHSA-2m4x-9q7v-f3hc")
+    comp = _comp("example-md-render", "3.2.1-rc.1", "pkg:npm/example-md-render")  # semver pre-release < 3.2.1
+    [m] = match_advisories([_adv([ghsa], cves=[])], [comp])
+    assert (m.step, m.confidence, m.verdict) == (1, Confidence.HIGH, "affected")
+    assert "per GHSA GHSA-2m4x-9q7v-f3hc" in m.reason
+
+
 def test_step3_cpe_match_for_runtime_component() -> None:
     nvd = AffectedProduct(vendor="postgresql", product="postgresql", cpe_vendor="postgresql", cpe_product="postgresql",
                           source="nvd", ranges=[{"introduced": "15.0", "fixed": "15.9"}])

@@ -1,4 +1,4 @@
-import type { CellStatus, Severity } from '../api/types';
+import type { AreaKey, CellStatus, Severity } from '../api/types';
 
 export const SEV_RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
@@ -7,6 +7,15 @@ export const STATUS_LABEL: Record<CellStatus, string> = {
   risk: 'At risk',
   gap: 'Gap',
   na: 'N/A',
+};
+
+// Display labels for area keys. CFG stays the API/rule key (from the brief) but covers secrets (A07),
+// crypto/TLS (A02) and misconfiguration (A05), so "CFG" alone would suggest config files only.
+export const AREA_LABEL: Record<AreaKey, string> = {
+  APP: 'APP',
+  DEP: 'DEP',
+  CFG: 'SECRETS/CRYPTO',
+  THREAT: 'THREAT',
 };
 
 export function formatDate(iso: string | null | undefined): string {

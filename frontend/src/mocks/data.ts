@@ -32,9 +32,24 @@ export const sampleModules = [
 const areaDefs: { key: AreaKey; name: string; desc: string; status: CellStatus[] }[] = [
   { key: 'APP', name: 'Application code', desc: 'OWASP Top 10 flaws in source', status: ['ok', 'gap', 'risk', 'ok', 'ok', 'risk', 'ok', 'ok'] },
   { key: 'DEP', name: 'Dependencies & supply chain', desc: 'Unpinned, outdated, untrusted', status: ['risk', 'ok', 'gap', 'risk', 'ok', 'ok', 'risk', 'ok'] },
-  { key: 'CFG', name: 'Secrets, crypto & config', desc: 'Credentials, TLS, defaults', status: ['ok', 'risk', 'ok', 'gap', 'risk', 'ok', 'ok', 'risk'] },
+  { key: 'CFG', name: 'Secrets, crypto & misconfiguration', desc: 'Credentials (A07), weak crypto/TLS (A02), insecure defaults (A05)', status: ['ok', 'risk', 'ok', 'gap', 'risk', 'ok', 'ok', 'risk'] },
   { key: 'THREAT', name: 'Emerging threat exposure', desc: "Matched to today's reports", status: ['ok', 'ok', 'gap', 'risk', 'ok', 'gap', 'ok', 'na'] },
 ];
+
+const MOCK_PROJECTS: Record<string, { id: string; name: string }> = {
+  platform: { id: '00000000-0000-4000-8000-000000000001', name: 'platform-core' },
+  customer: { id: '00000000-0000-4000-8000-000000000002', name: 'customer-apps' },
+};
+const PROJECT_OF_MODULE: Record<string, keyof typeof MOCK_PROJECTS> = {
+  'auth-service': 'platform',
+  'data-layer': 'platform',
+  'ci-pipeline': 'platform',
+  'edge-gateway': 'platform',
+  'billing-api': 'customer',
+  'web-ui': 'customer',
+  reporting: 'customer',
+  'mobile-bff': 'customer',
+};
 
 const f = (
   rule_id: string,
@@ -49,12 +64,15 @@ const f = (
   status: Finding['status'] = 'open',
 ): Finding => {
   const [file, line] = fileLine.split(':');
+  const project = MOCK_PROJECTS[PROJECT_OF_MODULE[module] ?? 'platform']!;
   return {
     id: `f-${rule_id}-${fileLine}`,
     status,
     rule_id,
     area,
     module,
+    repository_id: project.id,
+    repository: project.name,
     severity,
     confidence: 'high',
     title,

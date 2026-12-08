@@ -1,7 +1,8 @@
 # RG+ Security Posture Agent
 
-Scans RG+ code for ST011 / OWASP issues, builds a component inventory, ingests daily security news (The Hacker
-News + NVD / OSV / CISA KEV), matches advisories to the inventory and scores posture per module.
+Scans RG+ code for ST011 / OWASP issues, builds a component inventory, ingests daily vulnerability advisories (The
+Hacker News RSS, CISA KEV, GitHub reviewed advisories; CVE enrichment from NVD / OSV / CISA KEV), matches advisories
+to the inventory and scores posture per module.
 Design: [docs/](docs/README.md).
 
 **Status: Phase 0 + Phase 1 (Demo 1).** The core engines, Postgres schema with RLS, CLI, regression gate, the
@@ -14,12 +15,12 @@ Phases 2–3 ([implementation plan](docs/04-implementation-plan.md)).
 |------|----------|
 | `backend/app/engines/scanner` | safe extractor, module discovery, analyzers (Semgrep rule pack, secrets, config/IaC, manifests), orchestrator |
 | `backend/app/engines/inventory` | manifest/lockfile parsers (npm, PyPI, Maven, NuGet, Go, Docker, CI, manual inventory), purl utils |
-| `backend/app/engines/ingest` | feed fetch/dedupe, CVE extraction, NVD/OSV/KEV enrichment, rule classifier |
+| `backend/app/engines/ingest` | advisory sources (THN RSS, CISA KEV, GHSA), dedupe incl. cross-source by CVE, CVE extraction, NVD/OSV/KEV enrichment, rule classifier |
 | `backend/app/engines/matching` | candidate index, `univers` version ranges, confidence ladder, deterministic reasons |
 | `backend/app/engines/scoring` | heatmap cells, posture score, readiness (`backend/config/scoring.yaml`) |
 | `backend/app/db` | Alembic migration 001 (schema, RLS, roles), RLS-scoped sessions, repositories |
 | `backend/rules` | rule catalog, Semgrep rules, ST011 / OWASP-CWE maps, aliases, EOL runtimes |
-| `backend/fixtures` | recorded THN feed + NVD / OSV / KEV snapshots (fixture mode) |
+| `backend/fixtures` | recorded THN feed, KEV catalogue, GHSA advisories page + NVD / OSV snapshots (fixture mode) |
 | `samples/sample-repo` | synthetic, intentionally vulnerable repo (fake credentials) used by the regression gate |
 | `frontend` | React + Siemens iX dashboard ([frontend/README.md](frontend/README.md)) |
 | `terraform_prj` | Terraform skeleton, OPA policy (`policies/main.rego`) |
@@ -56,8 +57,19 @@ uv run rgsec scan ..\samples\sample-repo       # incremental re-scan: unchanged 
 uv run rgsec scan <path> --no-db               # engines only, no database
 ```
 
-Live ingest (`uv run rgsec ingest`) calls the THN RSS feed, NVD, OSV and CISA KEV over HTTPS. Ingest runs are
-idempotent per run key (default: the UTC date).
+Live ingest (`uv run rgsec ingest`) pulls three advisory sources over HTTPS: the THN RSS feed, CISA KEV entries added in
+the last 30 days and GitHub reviewed advisories published in the last 7 days (npm, PyPI, Maven, NuGet, Go). CVEs are
+enriched from NVD, OSV and CISA KEV. Choose sources with `RGSEC_INGEST_SOURCES='["thn","kev","ghsa"]'` and tune the
+windows with `RGSEC_KEV_LOOKBACK_DAYS` / `RGSEC_GHSA_LOOKBACK_DAYS`; `RGSEC_GITHUB_TOKEN` (optional) raises the GitHub
+rate limit. A KEV/GHSA entry whose CVEs already have an advisory (e.g. a THN report) is skipped as a cross-source
+duplicate, and one failing source does not fail the run (see `stats.sources` in `/api/ingest/runs`). Ingest runs
+are idempotent per run key (default: the UTC date).
+
+NVD allows only 5 requests / 30 s without an API key, so NVD lookups are paced (≈6.5 s each) and CVE facts are reused
+for 24 h (`RGSEC_CVE_CACHE_HOURS`). Optional but recommended: request a free key at
+<https://nvd.nist.gov/developers/request-an-api-key> and set `RGSEC_NVD_API_KEY=<key>` in `.env` (never commit it;
+Key Vault in Azure) for ≈10× faster first runs. After 3 consecutive NVD failures the run continues without NVD
+(`stats.enrichment.nvd_disabled`); those CVEs are retried on the next run.
 
 Frontend (mock data): `cd frontend; npm install; npm run dev:mock`.
 

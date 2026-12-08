@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 from app.core.models import AffectedProduct, CveFacts
@@ -21,33 +23,57 @@ _ECOSYSTEM_MAP = {"npm": "npm", "pypi": "pypi", "maven": "maven", "nuget": "nuge
 
 
 class Enricher:
-    def __init__(self, transport: Transport) -> None:
+    # Consecutive NVD failures (retries exhausted, e.g. rate limited) after which NVD is skipped for the rest of the run.
+    NVD_BREAKER = 3
+
+    def __init__(self, transport: Transport, nvd_api_key: str | None = None,
+                 cache: Mapping[str, CveFacts] | None = None) -> None:
         self.transport = transport
+        self._kev_catalogue: dict[str, Any] | None = None
         self._kev: dict[str, str] | None = None
         self._cache: dict[str, CveFacts] = {}
+        self._stored = dict(cache or {})
+        self._nvd_headers = {"apiKey": nvd_api_key} if nvd_api_key else None
+        self._nvd_failures = 0
+        self.stats = {"cves": 0, "cache_hits": 0, "nvd_calls": 0, "nvd_failed": 0, "nvd_skipped": 0,
+                      "nvd_disabled": False}
+
+    def kev_catalogue(self) -> dict[str, Any]:
+        """Raw CISA KEV catalogue, fetched once per run (shared by enrichment and the KEV advisory source)."""
+        if self._kev_catalogue is None:
+            data = self.transport.get_json(KEV_URL, "kev/known_exploited_vulnerabilities.json")
+            self._kev_catalogue = data if isinstance(data, dict) else {}
+        return self._kev_catalogue
 
     def kev(self) -> dict[str, str]:
         if self._kev is None:
-            data = self.transport.get_json(KEV_URL, "kev/known_exploited_vulnerabilities.json") or {}
+            data = self.kev_catalogue()
             self._kev = {v["cveID"].upper(): v.get("dateAdded", "") for v in data.get("vulnerabilities", [])
-                         if isinstance(v, dict) and v.get("cveID")}
+                         if isinstance(v, dict) and isinstance(v.get("cveID"), str)}
         return self._kev
 
-    def enrich(self, cve: str) -> CveFacts:
+    def enrich(self, cve: str, nvd: bool = True) -> CveFacts:
+        """Facts for ``cve``. ``nvd=False`` skips NVD when the source already supplied CVSS/CWEs/products."""
         cve = cve.upper()
         if cve in self._cache:
             return self._cache[cve]
         if not _SAFE_ID.match(cve):
             raise ValueError("invalid CVE id")
-        facts = CveFacts(id=cve)
-        try:
-            self._nvd(facts)
-        except Exception as exc:  # enrichment is best-effort per source
-            log.warning("nvd_enrich_failed", cve=cve, error=type(exc).__name__)
-        try:
-            self._osv(facts)
-        except Exception as exc:
-            log.warning("osv_enrich_failed", cve=cve, error=type(exc).__name__)
+        self.stats["cves"] += 1
+        stored = self._stored.get(cve)
+        if stored is not None:  # fresh NVD/OSV facts from an earlier run; KEV is re-applied from today's catalogue
+            self.stats["cache_hits"] += 1
+            facts = replace(stored, sources=[s for s in stored.sources if s != "kev"], kev=False, kev_added=None)
+        else:
+            facts = CveFacts(id=cve)
+            if nvd and not self.stats["nvd_disabled"]:
+                self._nvd_guarded(facts)
+            else:
+                self.stats["nvd_skipped"] += 1
+            try:
+                self._osv(facts)
+            except Exception as exc:
+                log.warning("osv_enrich_failed", cve=cve, error=type(exc).__name__)
         kev = self.kev()
         if cve in kev:
             facts.kev, facts.kev_added = True, kev[cve] or None
@@ -55,8 +81,23 @@ class Enricher:
         self._cache[cve] = facts
         return facts
 
+    def _nvd_guarded(self, facts: CveFacts) -> None:
+        self.stats["nvd_calls"] += 1
+        try:
+            self._nvd(facts)
+        except Exception as exc:  # enrichment is best-effort per source
+            self.stats["nvd_failed"] += 1
+            self._nvd_failures += 1
+            log.warning("nvd_enrich_failed", cve=facts.id, error=type(exc).__name__)
+            if self._nvd_failures >= self.NVD_BREAKER:
+                self.stats["nvd_disabled"] = True
+                log.warning("nvd_disabled_for_run", consecutive_failures=self._nvd_failures,
+                            hint="set RGSEC_NVD_API_KEY to raise the NVD rate limit")
+        else:
+            self._nvd_failures = 0
+
     def _nvd(self, facts: CveFacts) -> None:
-        data = self.transport.get_json(NVD_URL.format(cve=facts.id), f"nvd/{facts.id}.json")
+        data = self.transport.get_json(NVD_URL.format(cve=facts.id), f"nvd/{facts.id}.json", self._nvd_headers)
         vulns = (data or {}).get("vulnerabilities") or []
         if not vulns:
             return

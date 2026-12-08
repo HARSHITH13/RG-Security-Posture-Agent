@@ -266,6 +266,35 @@ def feed_validators(conn: Connection) -> tuple[str | None, str | None]:
     return (row[0], row[1]) if row else (None, None)
 
 
+def fresh_cve_facts(conn: Connection, max_age_hours: int) -> dict[str, CveFacts]:
+    """CVE facts with NVD data refreshed within ``max_age_hours`` (reused to avoid NVD calls; NVD rate limits)."""
+    if max_age_hours <= 0:
+        return {}
+    rows = conn.execute(text(
+        "SELECT id, cvss, epss, kev, kev_added, cwes, products, sources, refreshed_at FROM cve"
+        " WHERE refreshed_at > now() - make_interval(hours => :h) AND 'nvd' = ANY(sources)"),
+        {"h": max_age_hours}).mappings().all()
+    return {r["id"]: CveFacts(
+        id=r["id"], cvss=float(r["cvss"]) if r["cvss"] is not None else None,
+        epss=float(r["epss"]) if r["epss"] is not None else None, cwes=list(r["cwes"]), kev=r["kev"],
+        kev_added=str(r["kev_added"]) if r["kev_added"] else None,
+        products=[AffectedProduct(**p) for p in r["products"]], sources=list(r["sources"]),
+        refreshed_at=r["refreshed_at"]) for r in rows}
+
+
+def advisory_hashes_by_cve(conn: Connection, cves: list[str]) -> dict[str, set[str]]:
+    """CVE id -> url_hashes of already persisted advisories linked to it (for cross-source dedupe)."""
+    if not cves:
+        return {}
+    rows = conn.execute(text(
+        "SELECT ac.cve_id, a.url_hash FROM advisory_cve ac JOIN advisory a ON a.id = ac.advisory_id"
+        " WHERE ac.cve_id = ANY(:c)"), {"c": cves}).all()
+    out: dict[str, set[str]] = {}
+    for cve, h in rows:
+        out.setdefault(cve, set()).add(h)
+    return out
+
+
 def persist_advisories(conn: Connection, advisories: list[Advisory], reenrich_days: int = 14) -> dict[str, Any]:
     new_hashes: list[str] = []
     updated = 0
@@ -273,12 +302,14 @@ def persist_advisories(conn: Connection, advisories: list[Advisory], reenrich_da
         for cve, facts in adv.cve_facts.items():
             conn.execute(text(
                 "INSERT INTO cve (id, cvss, epss, kev, kev_added, cwes, products, sources, refreshed_at) VALUES"
-                " (:id, :cvss, :epss, :kev, :kev_added, :cwes, CAST(:products AS jsonb), :sources, now())"
+                " (:id, :cvss, :epss, :kev, :kev_added, :cwes, CAST(:products AS jsonb), :sources,"
+                " COALESCE(:refreshed, now()))"
                 " ON CONFLICT (id) DO UPDATE SET cvss = EXCLUDED.cvss, epss = EXCLUDED.epss, kev = EXCLUDED.kev,"
                 " kev_added = EXCLUDED.kev_added, cwes = EXCLUDED.cwes, products = EXCLUDED.products,"
-                " sources = EXCLUDED.sources, refreshed_at = now()"),
+                " sources = EXCLUDED.sources, refreshed_at = EXCLUDED.refreshed_at"),
                 {"id": cve, "cvss": facts.cvss, "epss": facts.epss, "kev": facts.kev, "kev_added": facts.kev_added,
-                 "cwes": facts.cwes, "products": _j([asdict(p) for p in facts.products]), "sources": facts.sources})
+                 "cwes": facts.cwes, "products": _j([asdict(p) for p in facts.products]), "sources": facts.sources,
+                 "refreshed": facts.refreshed_at})
         params = {
             "source": adv.source, "url": adv.url, "hash": adv.url_hash, "guid": adv.guid, "title": adv.title[:300],
             "summary": adv.summary[:600], "published": adv.published_at,

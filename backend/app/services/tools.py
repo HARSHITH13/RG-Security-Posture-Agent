@@ -30,16 +30,24 @@ def posture_summary(conn: Connection) -> dict[str, Any]:
 
 
 def list_findings(conn: Connection, *, area: str | None = None, module: str | None = None,
-                  severity_min: str | None = None, limit: int = 10) -> list[dict[str, Any]]:
-    rows = queries.findings(conn, area=area, module=module, severity=None, status="open", limit=500, offset=0)
+                  repository: str | None = None, severity_min: str | None = None,
+                  limit: int = 10) -> list[dict[str, Any]]:
+    rows = queries.findings(conn, area=area, module=module, repository_name=repository, severity=None, status="open",
+                            limit=500, offset=0)
+    if not rows and module and not repository:
+        # Users often name the project (repository) rather than a module inside it.
+        rows = queries.findings(conn, area=area, module=None, repository_name=module, severity=None, status="open",
+                                limit=500, offset=0)
     floor = SEVERITY_RANK.get(severity_min or "low", 0)
     rows = [r for r in rows if SEVERITY_RANK[r["severity"]] >= floor and r["confidence"] != "low"]
     return rows[: max(1, min(limit, 50))]
 
 
-def list_matches(conn: Connection, *, module: str | None = None, zero_day_only: bool = False,
-                 component: str | None = None, limit: int = 10) -> list[dict[str, Any]]:
-    rows = queries.matches(conn, module=module, confidence=None, limit=500)
+def list_matches(conn: Connection, *, module: str | None = None, repository: str | None = None,
+                 zero_day_only: bool = False, component: str | None = None, limit: int = 10) -> list[dict[str, Any]]:
+    rows = queries.matches(conn, module=module, repository_name=repository, confidence=None, limit=500)
+    if not rows and module and not repository:
+        rows = queries.matches(conn, module=None, repository_name=module, confidence=None, limit=500)
     rows = [r for r in rows if r["verdict"] != "not_affected" and r["confidence"] != "low"]
     if zero_day_only:
         rows = [r for r in rows if r["is_zero_day"]]

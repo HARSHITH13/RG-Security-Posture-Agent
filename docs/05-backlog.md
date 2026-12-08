@@ -9,7 +9,7 @@ Legend: ✅ closed in the hackathon build · 🟡 partially closed (gap recorded
 | Identity and access | Entra sign-in, role-filtered data, Viewer/Scanner/Admin, no stored user tokens | ✅ | BFF + MSAL, ARM-as-user RG scope, RLS. Token cache encrypted in Redis with session TTL (session-only) |
 | Multi-tenancy | tenant id on every record, no cross-tenant read | ✅ | `tenant_id` + RLS FORCE + isolation tests. 🟡 Per-tenant encryption keys → backlog B-07 |
 | Secrets | Key Vault, none in repo/logs/UI | ✅ | MI everywhere, KV refs, gitleaks gate, log redaction |
-| Data sources and licensing | THN headline/short summary/link with attribution; open sources for CVE facts | 🟡 | Implemented NVD/KEV/OSV/GHSA. **Commercial-use check of THN terms pending legal** (B-01) |
+| Data sources and licensing | THN headline/short summary/link with attribution; open sources for CVE facts | 🟡 | Advisory sources: THN RSS, CISA KEV (public domain), GitHub reviewed advisories (CC-BY-4.0), each with per-source attribution; enrichment from NVD/KEV/OSV/GHSA. THN can be disabled via `RGSEC_INGEST_SOURCES`. **Commercial-use check of THN terms pending legal** (B-01) |
 | Reliability | Idempotent, retried, monitored ingest; failure visible | ✅ | run_key idempotency, Functions retry, alert, dashboard banner |
 | Performance | Scan < 10 min; graph < 2 s | 🟡 | Measured on sample + synthetic data. Real mid-size RG+ repo benchmark pending (B-09) |
 | Observability | Structured logs, metrics, audit trail | ✅ | OTel → App Insights, `audit_event` append-only |
@@ -25,7 +25,7 @@ Priority: P1 = blocker for first customer, P2 = needed within first quarter, P3 
 
 | ID | Item | Priority | Rationale |
 |----|------|----------|-----------|
-| B-01 | Legal sign-off on The Hacker News commercial use. If refused, make THN optional and rely on open sources + licensed feeds | P1 | Licensing (9A) |
+| B-01 | Legal sign-off on The Hacker News commercial use. If refused, set `RGSEC_INGEST_SOURCES=["kev","ghsa"]` (already supported) and add licensed news feeds | P1 | Licensing (9A) |
 | B-02 | Finalise IP ownership and ST011 sharing approval. Replace TBD ST011 ids in `st011-map.yaml` | P1 | Standards alignment |
 | B-03 | Private endpoints + VNet integration for Postgres, Redis, Storage, Key Vault. Disable public network access | P1 | Network isolation |
 | B-04 | Penetration test and threat-model review by the security owner | P1 | Launch gate |
@@ -45,3 +45,4 @@ Priority: P1 = blocker for first customer, P2 = needed within first quarter, P3 
 | B-18 | DR plan: geo-redundant backups, multi-region failover runbook, RPO/RTO definition | P2 | Reliability |
 | B-19 | Accessibility audit (WCAG 2.2 AA) and localisation | P3 | Usability |
 | B-20 | Named product owner, support model, SLAs, on-call runbooks | P1 | Organisational readiness |
+| B-21 | GHSA source pagination (follow `Link` cursors beyond one page of 100) and optional GHSA `malware` advisories; NVD recent-CVE feed as an optional source | P2 | Intelligence coverage |

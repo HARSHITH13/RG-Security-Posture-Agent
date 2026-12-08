@@ -199,16 +199,20 @@ TOOLS: list[dict[str, Any]] = [
         "name": "get_posture_summary", "description": "Posture score, readiness, KPIs and weakest heatmap cells.",
         "parameters": {"type": "object", "properties": {}, "additionalProperties": False}}},
     {"type": "function", "function": {
-        "name": "list_findings", "description": "Open findings confirmed in code (scanner results).",
+        "name": "list_findings", "description": "Open findings confirmed in code (scanner results). Filter by "
+                                                "`repository` for a project/repo name (e.g. a scanned app) or by "
+                                                "`module` for a module inside a project.",
         "parameters": {"type": "object", "additionalProperties": False, "properties": {
             "area": {"type": "string", "enum": ["APP", "DEP", "CFG"]},
             "module": {"type": "string"},
+            "repository": {"type": "string"},
             "severity_min": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
             "limit": {"type": "integer", "minimum": 1, "maximum": 20}}}}},
     {"type": "function", "function": {
-        "name": "list_matches", "description": "Components matched to security news advisories (need verification).",
+        "name": "list_matches", "description": "Components matched to security news advisories (need verification). "
+                                               "Filter by `repository` (project) or `module`.",
         "parameters": {"type": "object", "additionalProperties": False, "properties": {
-            "module": {"type": "string"}, "component": {"type": "string"},
+            "module": {"type": "string"}, "repository": {"type": "string"}, "component": {"type": "string"},
             "zero_day_only": {"type": "boolean"}, "limit": {"type": "integer", "minimum": 1, "maximum": 20}}}}},
     {"type": "function", "function": {
         "name": "list_advisories", "description": "Latest stored security news advisories.",
@@ -230,18 +234,19 @@ def _run_tool(conn: Any, scope: Scope, name: str, args: dict[str, Any], ev: Evid
         area = args.get("area") if args.get("area") in ("APP", "DEP", "CFG") else scope.area
         sev = args.get("severity_min") if args.get("severity_min") in tools.SEVERITY_RANK else None
         rows = tools.list_findings(conn, area=area, module=_clip(args.get("module")) or scope.module,
-                                   severity_min=sev, limit=min(limit, 20))
+                                   repository=_clip(args.get("repository")), severity_min=sev, limit=min(limit, 20))
         ev.add("finding", rows)
         return [{"id": r["id"], "rule_id": r["rule_id"], "title": r["title"], "severity": r["severity"],
-                 "module": r["module"], "file": r["file"], "line": r["line"], "st011": r["st011"],
-                 "owasp": r["owasp"], "fix": tools.remediation(r["rule_id"])} for r in rows]
+                 "repository": r["repository"], "module": r["module"], "file": r["file"], "line": r["line"],
+                 "st011": r["st011"], "owasp": r["owasp"], "fix": tools.remediation(r["rule_id"])} for r in rows]
     if name == "list_matches":
         rows = tools.list_matches(conn, module=_clip(args.get("module")) or scope.module,
-                                  component=_clip(args.get("component")),
+                                  repository=_clip(args.get("repository")), component=_clip(args.get("component")),
                                   zero_day_only=args.get("zero_day_only") is True, limit=min(limit, 20))
         ev.add("match", rows)
         return [{"id": r["id"], "component": r["component"], "version": r["version"], "module": r["module"],
-                 "resource": r["resource"], "cves": r["cves"], "zero_day": r["is_zero_day"],
+                 "repository": r["repository"], "resource": r["resource"], "cves": r["cves"],
+                 "zero_day": r["is_zero_day"],
                  "confidence": r["confidence"], "verdict": r["verdict"], "reason": r["reason"],
                  "advisory": untrusted("advisory", r["advisory"]["id"][:8], r["advisory"]["title"])} for r in rows]
     if name == "list_advisories":

@@ -74,6 +74,8 @@ class Finding(BaseModel):
     rule_id: str
     area: AreaKey
     module: str
+    repository_id: str
+    repository: str
     severity: Severity
     confidence: Confidence
     title: str
@@ -158,6 +160,37 @@ class IngestRun(BaseModel):
 
 class Health(BaseModel):
     status: Literal["ok"]
+
+
+GraphNodeType = Literal["advisory", "component", "module", "resource", "repo", "rg", "finding", "tenant",
+                        "subscription", "st011", "owasp", "cve", "team"]
+
+
+class GraphNode(BaseModel):
+    id: str
+    type: GraphNodeType
+    label: str
+    rg: str | None = None
+    zero_day: bool | None = None
+    props: dict[str, Any]
+
+
+class GraphEdge(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: str = Field(alias="from")
+    to: str
+    rel: str
+    confidence: Confidence | None
+    evidence: dict[str, Any] | None
+    first_seen: datetime | None
+    last_seen: datetime | None
+
+
+class Graph(BaseModel):
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+    paths: list[list[str]]
 
 
 class ChatTurn(BaseModel):

@@ -94,7 +94,7 @@ def ingest_cmd(
     fixture: bool = typer.Option(False, "--fixture", help="Use recorded fixtures instead of live sources"),
     run_key: str = typer.Option(None, help="Idempotency key (default: today's UTC date)"),
 ) -> None:
-    """Fetch the security news feed, enrich CVEs (NVD/OSV/KEV), classify and match against inventories."""
+    """Fetch advisory sources (THN RSS, CISA KEV, GHSA), enrich CVEs (NVD/OSV/KEV), classify and match inventories."""
     if fixture:
         os.environ["RGSEC_INGEST_FIXTURE_MODE"] = "true"
         get_settings.cache_clear()

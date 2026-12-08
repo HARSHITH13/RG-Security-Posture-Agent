@@ -5,12 +5,14 @@ from __future__ import annotations
 import hashlib
 import html
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from defusedxml import ElementTree
+
+from app.core.models import AffectedProduct
 
 SUMMARY_MAX = 600
 CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.I)
@@ -20,11 +22,18 @@ _TRACKING = re.compile(r"^(utm_[a-z]+|fbclid|gclid|mc_cid|mc_eid|ref)$", re.I)
 
 @dataclass
 class FeedItem:
+    """One advisory candidate from any source. Structured sources pre-fill CVEs, products, CVSS and CWEs."""
+
     title: str
     link: str
     summary: str
     published_at: datetime | None
     guid: str | None
+    source: str = "thn"
+    cves: list[str] = field(default_factory=list)
+    products: list[AffectedProduct] = field(default_factory=list)
+    cvss: float | None = None
+    cwes: list[str] = field(default_factory=list)
 
 
 def strip_html(value: str) -> str:

@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Graph */
+        get: operations["graph_api_graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingest": {
         parameters: {
             query?: never;
@@ -429,6 +446,10 @@ export interface components {
             module: string;
             /** Owasp */
             owasp: string | null;
+            /** Repository */
+            repository: string;
+            /** Repository Id */
+            repository_id: string;
             /** Rule Id */
             rule_id: string;
             /**
@@ -447,6 +468,54 @@ export interface components {
             status: "open" | "fixed" | "suppressed";
             /** Title */
             title: string;
+        };
+        /** Graph */
+        Graph: {
+            /** Edges */
+            edges: components["schemas"]["GraphEdge"][];
+            /** Nodes */
+            nodes: components["schemas"]["GraphNode"][];
+            /** Paths */
+            paths: string[][];
+        };
+        /** GraphEdge */
+        GraphEdge: {
+            /** Confidence */
+            confidence: ("high" | "medium" | "low") | null;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            } | null;
+            /** First Seen */
+            first_seen: string | null;
+            /** From */
+            from: string;
+            /** Last Seen */
+            last_seen: string | null;
+            /** Rel */
+            rel: string;
+            /** To */
+            to: string;
+        };
+        /** GraphNode */
+        GraphNode: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Props */
+            props: {
+                [key: string]: unknown;
+            };
+            /** Rg */
+            rg?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "advisory" | "component" | "module" | "resource" | "repo" | "rg" | "finding" | "tenant" | "subscription" | "st011" | "owasp" | "cve" | "team";
+            /** Zero Day */
+            zero_day?: boolean | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -854,6 +923,8 @@ export interface operations {
         parameters: {
             query?: {
                 area?: ("APP" | "DEP" | "CFG" | "THREAT") | null;
+                /** @description Repository (project) id */
+                repository?: string | null;
                 module?: string | null;
                 severity?: ("critical" | "high" | "medium" | "low") | null;
                 status?: ("open" | "fixed" | "suppressed") | null;
@@ -875,6 +946,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Finding"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    graph_api_graph_get: {
+        parameters: {
+            query?: {
+                /** @description Max open matches and findings to include */
+                limit?: number;
+                /** @description Comma-separated RG ids within the caller's scope */
+                rgs?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Graph"];
                 };
             };
             /** @description Validation Error */

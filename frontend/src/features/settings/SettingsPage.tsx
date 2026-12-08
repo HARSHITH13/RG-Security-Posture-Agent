@@ -46,7 +46,11 @@ export function SettingsPage({ mode, onModeChange }: Props) {
               <IxKeyValue label="Data source" value={isMockMode ? 'Mock (MSW sample data)' : 'Backend API (/api)'} labelPosition="left" />
               <IxKeyValue label="Signed in as" value={me.data?.upn ?? 'Not signed in'} labelPosition="left" />
               <IxKeyValue label="Roles" value={me.data?.roles.join(', ') || '–'} labelPosition="left" />
-              <IxKeyValue label="Advisory source" value="The Hacker News (RSS, daily)" labelPosition="left" />
+              <IxKeyValue
+                label="Advisory sources"
+                value="The Hacker News (RSS), CISA KEV, GitHub Advisory Database (daily)"
+                labelPosition="left"
+              />
             </IxKeyValueList>
             <IxTypography format="body-sm" textColor="secondary" className="about-note">
               Sign-in uses Microsoft Entra ID on the server; the browser holds only a secure session cookie. External
