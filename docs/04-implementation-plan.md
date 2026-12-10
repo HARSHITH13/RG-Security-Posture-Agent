@@ -118,6 +118,21 @@ and human-confirmed drafts (Azure Boards via PAT, stub when not configured). Dev
   custom-header check until the Phase 3 session-bound token.
 - Still open: 0.5 spike notes, 0.6 sandbox deploy.
 
+**Status (2026-12-09):** Phase 3 tasks 3.5 and 3.6 are implemented and verified locally (124 backend tests incl.
+`tests/integration/test_graph.py`, frontend vitest/build green). The graph updater runs at the end of every match job
+(`app/services/graph_updater.py`, migration 0002) and `GraphService` (`app/services/graph_service.py`) serves
+`/api/graph` (focus, depth, `at=`), `/api/graph/blast-radius` and `/api/graph/attack-paths`; the Relationships page
+traces in impact direction and shows who to notify. Deviations from the design:
+
+- 3.6: walks are breadth-first in Python, one indexed query per level, driven by `traversal_rule` (same semantics as
+  the recursive CTE in 03-detailed-design section 2.3, but with a global visited set instead of per-path arrays, so hub
+  nodes cannot blow up path enumeration).
+- 3.6: until ARM onboarding (3.4) fills `azure_resource`, resources come from the manual inventory
+  (`internet_facing`, `data_store` keys). Attack paths need an internet-facing resource, so the sample repo has none.
+- 3.5: CODEOWNERS ownership is not parsed yet (ownership table, RG `owner` tag and inventory `owner` are).
+- 3.6: the p95 < 2 s perf test on a synthetic 50k-node tenant is not written yet.
+- Next: 3.7 graph UI extras (focus picker, time slider), then 3.1–3.4 once the Entra tenant is available, and 3.9 MCP.
+
 ### Phase 2 — API, dashboard and copilot (H14–H24)
 | # | Task | WS | Depends |
 |---|------|----|---------|

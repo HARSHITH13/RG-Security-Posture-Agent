@@ -113,6 +113,15 @@ def match_cmd(tenant: str = typer.Option(DEFAULT_TENANT), rg: list[str] = typer.
     typer.echo(json.dumps(match_tenant(tenant_id), indent=2))
 
 
+@app.command("graph")
+def graph_cmd(tenant: str = typer.Option(DEFAULT_TENANT), rg: list[str] = typer.Option(["rg-local"])) -> None:
+    """Rebuild the relationship graph (graph_node / graph_edge) of the tenant from the relational tables."""
+    from app.services.graph_updater import refresh_tenant
+
+    tenant_id, _ = _tenant(tenant, rg)
+    typer.echo(json.dumps(refresh_tenant(tenant_id), indent=2))
+
+
 @app.command("posture")
 def posture_cmd(
     tenant: str = typer.Option(DEFAULT_TENANT),

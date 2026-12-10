@@ -34,6 +34,11 @@ export type GraphNodeType = GraphNode['type'];
 export type GraphEdge = Schemas['GraphEdge'];
 /** GET /api/graph */
 export type Graph = Schemas['Graph'];
+/** GET /api/graph/blast-radius */
+export type BlastRadius = Schemas['BlastRadius'];
+export type NotifyTeam = Schemas['NotifyTeam'];
+/** GET /api/graph/attack-paths */
+export type AttackPath = Schemas['AttackPath'];
 
 export type ChatTurn = Schemas['ChatTurn'];
 export type ChatContext = Schemas['ChatContext'];

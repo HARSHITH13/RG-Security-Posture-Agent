@@ -88,6 +88,214 @@
         "title": "Advisory",
         "type": "object"
       },
+      "AttackPath": {
+        "properties": {
+          "advisory": {
+            "$ref": "#/components/schemas/AttackPathAdvisory"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/AttackPathEdge"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "findings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "path",
+          "score",
+          "advisory",
+          "evidence",
+          "modules",
+          "findings"
+        ],
+        "title": "AttackPath",
+        "type": "object"
+      },
+      "AttackPathAdvisory": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "severity"
+        ],
+        "title": "AttackPathAdvisory",
+        "type": "object"
+      },
+      "AttackPathEdge": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "title": "Evidence",
+            "type": "object"
+          },
+          "from": {
+            "title": "From",
+            "type": "string"
+          },
+          "rel": {
+            "title": "Rel",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "rel",
+          "confidence",
+          "evidence"
+        ],
+        "title": "AttackPathEdge",
+        "type": "object"
+      },
+      "BlastRadius": {
+        "properties": {
+          "advisories": {
+            "items": {
+              "$ref": "#/components/schemas/GraphRef"
+            },
+            "title": "Advisories",
+            "type": "array"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/GraphRef"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "focus": {
+            "title": "Focus",
+            "type": "string"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/GraphRef"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "paths": {
+            "items": {
+              "$ref": "#/components/schemas/GraphPath"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "repos": {
+            "items": {
+              "$ref": "#/components/schemas/GraphRef"
+            },
+            "title": "Repos",
+            "type": "array"
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/GraphRef"
+            },
+            "title": "Resources",
+            "type": "array"
+          },
+          "rgs": {
+            "items": {
+              "$ref": "#/components/schemas/GraphRef"
+            },
+            "title": "Rgs",
+            "type": "array"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/NotifyTeam"
+            },
+            "title": "Teams",
+            "type": "array"
+          }
+        },
+        "required": [
+          "focus",
+          "advisories",
+          "components",
+          "modules",
+          "repos",
+          "resources",
+          "rgs",
+          "teams",
+          "paths"
+        ],
+        "title": "BlastRadius",
+        "type": "object"
+      },
       "ChatAction": {
         "properties": {
           "kind": {
@@ -616,6 +824,12 @@
             },
             "title": "Paths",
             "type": "array"
+          },
+          "truncated": {
+            "default": 0,
+            "description": "Nodes left out because the view hit its node limit",
+            "title": "Truncated",
+            "type": "integer"
           }
         },
         "required": [
@@ -769,6 +983,48 @@
           "props"
         ],
         "title": "GraphNode",
+        "type": "object"
+      },
+      "GraphPath": {
+        "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/GraphEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges"
+        ],
+        "title": "GraphPath",
+        "type": "object"
+      },
+      "GraphRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "GraphRef",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1138,6 +1394,52 @@
           "roles"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "NotifyTeam": {
+        "properties": {
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "owns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Owns",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "contact",
+          "owns",
+          "sources"
+        ],
+        "title": "NotifyTeam",
         "type": "object"
       },
       "Overview": {
@@ -1899,15 +2201,68 @@
         "operationId": "graph_api_graph_get",
         "parameters": [
           {
-            "description": "Max open matches and findings to include",
+            "description": "advisory:<id> | cve:<CVE> | component:<purl@version> | rg:<arm id> | module:<id> | repo:<id> | resource:<key> | finding:<id> | team:<name>",
+            "in": "query",
+            "name": "focus",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 520,
+                  "pattern": "^(advisory|cve|component|rg|module|repo|resource|finding|team):[^\\x00-\\x1f]{1,500}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "advisory:<id> | cve:<CVE> | component:<purl@version> | rg:<arm id> | module:<id> | repo:<id> | resource:<key> | finding:<id> | team:<name>",
+              "title": "Focus"
+            }
+          },
+          {
+            "description": "Hops around the focus node",
+            "in": "query",
+            "name": "depth",
+            "required": false,
+            "schema": {
+              "default": 2,
+              "description": "Hops around the focus node",
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Depth",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Show the graph as it was at this time",
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Show the graph as it was at this time",
+              "title": "At"
+            }
+          },
+          {
+            "description": "Max nodes in the view",
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 100,
-              "description": "Max open matches and findings to include",
+              "default": 200,
+              "description": "Max nodes in the view",
               "maximum": 500,
-              "minimum": 1,
+              "minimum": 10,
               "title": "Limit",
               "type": "integer"
             }
@@ -1955,6 +2310,213 @@
           }
         },
         "summary": "Graph",
+        "tags": [
+          "posture"
+        ]
+      }
+    },
+    "/api/graph/attack-paths": {
+      "get": {
+        "operationId": "attack_paths_api_graph_attack_paths_get",
+        "parameters": [
+          {
+            "description": "Only paths through this resource group",
+            "in": "query",
+            "name": "rg",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only paths through this resource group",
+              "title": "Rg"
+            }
+          },
+          {
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Comma-separated RG ids within the caller's scope",
+            "in": "query",
+            "name": "rgs",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated RG ids within the caller's scope",
+              "title": "Rgs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttackPath"
+                  },
+                  "title": "Response Attack Paths Api Graph Attack Paths Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attack Paths",
+        "tags": [
+          "posture"
+        ]
+      }
+    },
+    "/api/graph/blast-radius": {
+      "get": {
+        "operationId": "blast_radius_api_graph_blast_radius_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "advisory",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Advisory"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cve",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^CVE-\\d{4}-\\d{4,7}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cve"
+            }
+          },
+          {
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "At"
+            }
+          },
+          {
+            "description": "Comma-separated RG ids within the caller's scope",
+            "in": "query",
+            "name": "rgs",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated RG ids within the caller's scope",
+              "title": "Rgs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlastRadius"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Blast Radius",
         "tags": [
           "posture"
         ]

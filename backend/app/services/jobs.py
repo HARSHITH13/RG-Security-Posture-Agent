@@ -221,4 +221,9 @@ def match_tenant(tenant_id: UUID, advisory_hashes: list[str] | None = None) -> d
         stats = repo.persist_matches(conn, tenant_id, matches, id_by_hash, scope, None)
         repo.write_audit(conn, tenant_id, "rgsec-matcher", "service", "match", None, "succeeded", None,
                          {"advisories": len(advisories), "uses": len(uses)})
+    # Every scan and ingest ends in a match job, so the graph is rebuilt here from the committed rows.
+    from app.services.graph_updater import refresh_tenant
+
+    graph = refresh_tenant(tenant_id)
+    stats["graph_nodes"], stats["graph_edges"] = graph["nodes"], graph["edges"]
     return stats

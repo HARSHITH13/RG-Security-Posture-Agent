@@ -150,9 +150,13 @@ SELECT DISTINCT n.id, n.type, n.label, n.props
 
 **Attack path:** `resource{internet_facing} -runs_or_uses-> component <-affects- advisory` **and** `component <-depends_on- module -has-> finding` where the module's repo is `linked_to` an RG that `contains` a `resource{is_data_store}`. Implemented as a join of three bounded CTEs. It returns ordered paths with per-edge evidence and a path score = max(advisory severity) × min(edge confidence).
 
+*Implemented (Phase 3.6):* path = `advisory → component → internet-facing resource → RG → data store` where the RG `contains` both resources. Modules in repos `linked_to` that RG that depend on the same component, and their open findings, are attached as supporting evidence rather than required (so a path is reported even before code findings exist). Score = advisory severity weight × weakest edge confidence.
+
 **Who to notify:** blast radius nodes of type repo/rg → `owns` edges ← team, falling back to RG tag `owner`, then CODEOWNERS.
 
 **Focus view** (`/api/graph?focus=advisory:<id>|rg:<id>|component:<id>`): 2-hop neighbourhood + highlighted paths, ≤ 200 nodes (largest-degree pruning, with a "+N more" node).
+
+*Implemented (Phase 3.6):* walks are breadth-first, one indexed query per level, driven by `traversal_rule`, with a global visited set (no per-path arrays). Node ids in API responses are the natural keys. Truncation keeps nodes level by level in type priority order and reports the rest as `truncated` (count) instead of a "+N more" node.
 
 Performance: p95 < 2 s measured on a synthetic tenant (50k nodes, 500k edges). If missed, add a `component_exposure` materialised view (component → rg_ids, modules, resources), refreshed after each match/scan.
 

@@ -12,6 +12,9 @@ from app.engines.inventory.parsers.common import find_line, read_text
 from app.engines.inventory.purl import versionless_purl
 
 MANUAL_INVENTORY_NAMES = ("rgplus-inventory.yaml", "rgplus-inventory.yml")
+# Products treated as data stores unless the entry sets ``data_store`` explicitly (attack-path targets).
+DATA_STORE_PRODUCTS = {"postgresql", "postgres", "mysql", "mariadb", "mssql", "sqlserver", "sql_server", "oracle",
+                       "mongodb", "redis", "cosmosdb", "cassandra", "elasticsearch", "couchdb"}
 
 
 def parse_manual_inventory(root: Path, rel: str) -> list[ComponentUse]:
@@ -33,6 +36,9 @@ def parse_manual_inventory(root: Path, rel: str) -> list[ComponentUse]:
             version=str(item["version"]) if item.get("version") is not None else None,
             purl=purl, cpe=cpe, version_source="manual", module=None,
             resource=item.get("resource") or item.get("name"), owner_team=item.get("owner"),
-            evidence={"file": rel, "line": find_line(text, str(item.get("name") or product))},
+            evidence={"file": rel, "line": find_line(text, str(item.get("name") or product)),
+                      "internet_facing": item.get("internet_facing") is True,
+                      "data_store": item["data_store"] is True if "data_store" in item
+                      else product in DATA_STORE_PRODUCTS},
         ))
     return out

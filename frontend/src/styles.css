@@ -847,12 +847,32 @@ a:hover {
 }
 
 .graph-canvas {
+  position: relative;
+  overflow: auto;
+  max-height: max(28rem, calc(100vh - 18rem));
   background: var(--rg-graph-canvas);
   border: 1px solid var(--si-sys-color-border-4);
   border-radius: 4px;
 }
 
-.gsvg { min-width: 45rem; width: 100%; height: auto; display: block; }
+.graph-heads {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 2.25rem;
+  background: var(--rg-graph-canvas);
+  border-bottom: 1px solid var(--si-sys-color-border-4);
+}
+
+.graph-heads .gcol {
+  position: absolute;
+  top: 0.75rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gsvg { display: block; }
 .gnode { cursor: pointer; }
 .gnode:focus { outline: none; }
 .gnode:focus-visible rect { stroke: var(--si-sys-color-effects-focus); stroke-width: 3; }
@@ -870,7 +890,7 @@ a:hover {
 .gedge { fill: none; stroke: var(--rg-graph-edge); stroke-width: 1.4; opacity: 0.7; }
 .gedge.hit { stroke: var(--rg-graph-path); stroke-width: 2.4; opacity: 1; }
 .gedge.dim { opacity: 0.2; }
-.gcol { fill: var(--si-sys-color-text-secondary); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.gcol { color: var(--si-sys-color-text-secondary); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
 
 .lg-node {
   display: inline-block;

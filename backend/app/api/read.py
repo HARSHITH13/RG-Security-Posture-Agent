@@ -6,12 +6,14 @@ from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.context import RequestContext, require, scope_rgs
 from app.api.schemas import (
     Advisory,
     AreaKey,
+    AttackPath,
+    BlastRadius,
     Confidence,
     Finding,
     FindingStatus,
@@ -27,11 +29,13 @@ from app.api.schemas import (
 )
 from app.db import queries
 from app.db.session import scoped
+from app.services import graph_service
 
 router = APIRouter(prefix="/api", tags=["posture"])
 
 Viewer = Annotated[RequestContext, Depends(require("Viewer"))]
 RgFilter = Annotated[str | None, Query(max_length=8000, description="Comma-separated RG ids within the caller's scope")]
+FOCUS_PATTERN = r"^(advisory|cve|component|rg|module|repo|resource|finding|team):[^\x00-\x1f]{1,500}$"
 
 AREAS: list[tuple[AreaKey, str, str]] = [
     ("APP", "Application code", "OWASP Top 10 flaws in source"),
@@ -112,8 +116,49 @@ def matches(
 @router.get("/graph", response_model=Graph, response_model_by_alias=True)
 def graph(
     ctx: Viewer,
-    limit: Annotated[int, Query(ge=1, le=500, description="Max open matches and findings to include")] = 100,
+    focus: Annotated[str | None, Query(pattern=FOCUS_PATTERN, max_length=520,
+                                       description="advisory:<id> | cve:<CVE> | component:<purl@version> | rg:<arm id> |"
+                                                   " module:<id> | repo:<id> | resource:<key> | finding:<id> | team:<name>")
+                     ] = None,
+    depth: Annotated[int, Query(ge=1, le=3, description="Hops around the focus node")] = 2,
+    at: Annotated[datetime | None, Query(description="Show the graph as it was at this time")] = None,
+    limit: Annotated[int, Query(ge=10, le=500, description="Max nodes in the view")] = 200,
     rgs: RgFilter = None,
 ) -> dict[str, Any]:
     with scoped("app", ctx.tenant_id, scope_rgs(ctx, rgs)) as conn:
-        return queries.graph(conn, match_limit=limit, finding_limit=limit)
+        if focus is None:
+            return graph_service.default_view(conn, at=at, limit=limit)
+        view = graph_service.focus_view(conn, focus, depth=depth, at=at, limit=limit)
+    if view is None:
+        raise HTTPException(status_code=404, detail="Focus node not found")
+    return view
+
+
+@router.get("/graph/blast-radius", response_model=BlastRadius, response_model_by_alias=True)
+def blast_radius(
+    ctx: Viewer,
+    advisory: UUID | None = None,
+    cve: Annotated[str | None, Query(pattern=r"^CVE-\d{4}-\d{4,7}$")] = None,
+    at: datetime | None = None,
+    rgs: RgFilter = None,
+) -> dict[str, Any]:
+    if (advisory is None) == (cve is None):
+        raise HTTPException(status_code=422, detail="Provide exactly one of advisory or cve")
+    focus = f"advisory:{advisory}" if advisory is not None else f"cve:{cve}"
+    with scoped("app", ctx.tenant_id, scope_rgs(ctx, rgs)) as conn:
+        result = graph_service.blast_radius(conn, focus, at=at)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Advisory or CVE not found in scope")
+    return result
+
+
+@router.get("/graph/attack-paths", response_model=list[AttackPath], response_model_by_alias=True)
+def attack_paths(
+    ctx: Viewer,
+    rg: Annotated[UUID | None, Query(description="Only paths through this resource group")] = None,
+    at: datetime | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    rgs: RgFilter = None,
+) -> list[dict[str, Any]]:
+    with scoped("app", ctx.tenant_id, scope_rgs(ctx, rgs)) as conn:
+        return graph_service.attack_paths(conn, rg, at=at, limit=limit)

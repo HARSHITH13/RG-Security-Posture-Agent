@@ -29,6 +29,7 @@ SAMPLES = Path(__file__).resolve().parents[3] / "samples"
 
 def _client(tenant: str, llm: LlmGateway | None = None, **overrides: object) -> TestClient:
     values: dict[str, object] = {"environment": "dev", "auth_mode": "dev", "dev_tenant": tenant,
+                                 "dev_subscription": f"/subscriptions/{tenant}",
                                  "dev_rgs": ["rg-api1", "rg-api2"], "scan_local_root": SAMPLES,
                                  "ingest_fixture_mode": True, "ingest_manual_min_interval_s": 0,
                                  "llm_api_key": None, **overrides}
@@ -113,9 +114,36 @@ def test_graph_links_advisories_to_modules_repos_and_findings(scanned: dict[str,
     types = {n["type"] for n in graph["nodes"]}
     assert {"advisory", "component", "module", "repo", "finding"} <= types
     assert all(e["from"] in ids and e["to"] in ids for e in graph["edges"])
-    assert {"affects", "part_of", "has"} <= {e["rel"] for e in graph["edges"]}
+    assert {"affects", "depends_on", "contains", "has"} <= {e["rel"] for e in graph["edges"]}
     assert graph["paths"] and all(p[0].startswith("advisory:") for p in graph["paths"])
-    assert client.get("/api/graph", params={"rgs": str(uuid.uuid4())}).json() == {"nodes": [], "edges": [], "paths": []}
+    assert client.get("/api/graph", params={"rgs": str(uuid.uuid4())}).json() == {
+        "nodes": [], "edges": [], "paths": [], "truncated": 0}
+
+    focus = client.get("/api/graph", params={"focus": "cve:CVE-2021-44228", "depth": 1}).json()
+    assert any(n["type"] == "component" and "log4j-core" in n["label"] for n in focus["nodes"])
+    assert client.get("/api/graph", params={"focus": "cve:CVE-1999-0001"}).status_code == 404
+    assert client.get("/api/graph", params={"focus": "evil:'; DROP TABLE x"}).status_code == 422
+
+
+def test_blast_radius_reaches_modules_repos_resources_and_owners(scanned: dict[str, object]) -> None:
+    client = scanned["client"]
+    assert isinstance(client, TestClient)
+    log4j = client.get("/api/graph/blast-radius", params={"cve": "CVE-2021-44228"})
+    assert log4j.status_code == 200
+    body = log4j.json()
+    assert [m["label"] for m in body["modules"]] == ["inventory-service"]
+    assert [r["label"] for r in body["repos"]] == ["sample-repo"]
+    assert {r["label"] for r in body["rgs"]} == {"rg-api1", "rg-api2"}
+    assert body["paths"] and all(e["from"] and e["rel"] for p in body["paths"] for e in p["edges"])
+    # manual inventory system (rgplus-inventory.yaml): resource + owner from the inventory entry
+    pg = client.get("/api/graph/blast-radius", params={"cve": "CVE-2024-10979"}).json()
+    assert [r["label"] for r in pg["resources"]] == ["psql-rgplus-payments"]
+    assert [t["label"] for t in pg["teams"]] == ["data-platform"]
+    assert client.get("/api/graph/blast-radius").status_code == 422
+    assert client.get("/api/graph/blast-radius", params={"cve": "CVE-2021-44228", "advisory": str(uuid.uuid4())}
+                      ).status_code == 422
+    assert client.get("/api/graph/blast-radius", params={"advisory": str(uuid.uuid4())}).status_code == 404
+    assert client.get("/api/graph/attack-paths").json() == []  # nothing internet-facing in the sample
 
 
 def test_other_tenant_and_foreign_rg_filter_see_nothing(scanned: dict[str, object]) -> None:

@@ -5,9 +5,10 @@ Hacker News RSS, CISA KEV, GitHub reviewed advisories; CVE enrichment from NVD /
 to the inventory and scores posture per module.
 Design: [docs/](docs/README.md).
 
-**Status: Phase 0 + Phase 1 (Demo 1).** The core engines, Postgres schema with RLS, CLI, regression gate, the
-Terraform skeleton and the Siemens iX frontend (mock mode) are in place. The REST API, auth, graph and MCP come in
-Phases 2–3 ([implementation plan](docs/04-implementation-plan.md)).
+**Status: Phases 0–2 done (Demo 2), Phase 3 in progress.** Engines, Postgres with RLS, CLI, regression gate, REST API
+(dev auth stub), live Siemens iX dashboard, queue workers, chat copilot and the relationship graph (graph updater,
+blast radius, attack paths, who-to-notify) are in place. Entra sign-in, ARM onboarding and MCP are next
+([implementation plan](docs/04-implementation-plan.md)).
 
 ## Layout
 
@@ -18,7 +19,8 @@ Phases 2–3 ([implementation plan](docs/04-implementation-plan.md)).
 | `backend/app/engines/ingest` | advisory sources (THN RSS, CISA KEV, GHSA), dedupe incl. cross-source by CVE, CVE extraction, NVD/OSV/KEV enrichment, rule classifier |
 | `backend/app/engines/matching` | candidate index, `univers` version ranges, confidence ladder, deterministic reasons |
 | `backend/app/engines/scoring` | heatmap cells, posture score, readiness (`backend/config/scoring.yaml`) |
-| `backend/app/db` | Alembic migration 001 (schema, RLS, roles), RLS-scoped sessions, repositories |
+| `backend/app/db` | Alembic migrations (001 schema, RLS, roles; 002 graph indexes), RLS-scoped sessions, repositories |
+| `backend/app/services` | use cases shared by API, CLI and workers (jobs, chat, drafts, graph updater, GraphService) |
 | `backend/rules` | rule catalog, Semgrep rules, ST011 / OWASP-CWE maps, aliases, EOL runtimes |
 | `backend/fixtures` | recorded THN feed, KEV catalogue, GHSA advisories page + NVD / OSV snapshots (fixture mode) |
 | `samples/sample-repo` | synthetic, intentionally vulnerable repo (fake credentials) used by the regression gate |
@@ -132,6 +134,24 @@ Workers: `scan_worker` (`scan-jobs`), `ingest_worker` (`ingest-jobs`), `match_wo
 retried 3 times, then moved to the poison queue. In Azure the API and workers use `RGSEC_STORAGE_ACCOUNT_URL` with
 Managed Identity instead of a connection string.
 
+### Relationship graph (Phase 3.5 / 3.6)
+
+Every match job (after each scan and ingest) rebuilds the tenant graph (`graph_node` / `graph_edge`) from the
+relational tables: `contains`, `linked_to`, `depends_on`, `runs_or_uses`, `has`, `violates`, `maps_to`, `affects`,
+`identifies`, `classified_as`, `owns`. Disappeared nodes and edges get `valid_to` instead of being deleted, so
+`GET /api/graph?at=<timestamp>` shows history. Rebuild by hand with `uv run rgsec graph`.
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/graph?focus=advisory:<id>\|cve:<CVE>\|component:<purl@version>\|rg:<arm id>&depth=2&at=` | overview, or the neighbourhood of a focus node (≤ `limit` nodes, `truncated` counts the rest) |
+| `GET /api/graph/blast-radius?advisory=<id>` or `?cve=<CVE>` | affected components, modules, repos, resources, RGs, owning teams, paths with edge evidence |
+| `GET /api/graph/attack-paths?rg=<id>` | internet-facing resource running a vulnerable component, with a data store in the same RG |
+
+Owners come from the `ownership` table, the RG tag `owner` and the `owner` of manual inventory entries. Manual
+inventory entries (`rgplus-inventory.yaml`) also accept `internet_facing: true` and `data_store: true|false`
+(databases and caches such as PostgreSQL or Redis default to data stores). Azure resources from ARM onboarding
+(Phase 3.4) will carry these flags automatically.
+
 ## Tests and gates
 
 ```powershell
@@ -146,6 +166,8 @@ uv run mypy app
   written from the seeding intent. Gate: precision ≥ 0.85, recall ≥ 0.80 (`RGSEC_MIN_PRECISION`, `RGSEC_MIN_RECALL`).
 - **Isolation**: `tests/integration/test_rls.py` checks RG scoping, cross-tenant reads/writes, missing-context deny,
   append-only audit and the role grants.
+- **Graph**: `tests/integration/test_graph.py` covers attack paths, blast radius with owners, RG / tenant scoping,
+  idempotent refresh and history (`at=`).
 - **Self-scan**: the product scans itself with 0 open high/critical findings; intentional test data is suppressed
   inline (`rgsec:ignore <RULE> <reason>`) and recorded as `suppressed`.
 

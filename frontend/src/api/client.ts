@@ -1,5 +1,6 @@
 import type {
   Advisory,
+  BlastRadius,
   ChatRequest,
   ChatResponse,
   Draft,
@@ -70,6 +71,8 @@ export const api = {
   advisories: () => request<Advisory[]>('/api/advisories'),
   matches: () => request<Match[]>('/api/matches'),
   graph: () => request<Graph>('/api/graph'),
+  blastRadius: (advisoryId: string) =>
+    request<BlastRadius>(`/api/graph/blast-radius?advisory=${encodeURIComponent(advisoryId)}`),
   scan: (body: ScanRequest) => post<ScanAccepted>('/api/scan', body),
   scanStatus: (id: string) => request<ScanStatus>(`/api/scans/${encodeURIComponent(id)}`),
   ingest: () => post<IngestAccepted>('/api/ingest'),

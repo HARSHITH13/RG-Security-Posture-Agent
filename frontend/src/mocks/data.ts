@@ -2,6 +2,7 @@
 import type {
   Advisory,
   AreaKey,
+  BlastRadius,
   CellStatus,
   ChatResponse,
   Finding,
@@ -14,6 +15,7 @@ import type {
   Overview,
   Severity,
 } from '../api/types';
+import { trace } from '../features/graph/flow';
 
 const now = new Date();
 const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
@@ -189,33 +191,67 @@ const e = (from: string, to: string, rel: string): GraphEdge => ({
 
 export const sampleGraph: Graph = {
   nodes: [
-    n('a1', 'advisory', 'Pre-auth RCE · CVE-2026-00001', { zero_day: true }),
-    n('a2', 'advisory', 'Logging flaw · CVE-2026-00002', { zero_day: true }),
-    n('a3', 'advisory', 'DB privilege escalation · CVE-2026-00003'),
-    n('c1', 'component', 'example-web-framework 4.1.0'),
-    n('c2', 'component', 'example-logging-lib 2.14.1'),
-    n('c3', 'component', 'postgresql 15.4'),
-    n('m1', 'module', 'edge-gateway'),
-    n('m2', 'module', 'web-ui'),
-    n('m3', 'module', 'data-layer'),
-    n('r1', 'resource', 'App Service · app-gateway-dev', { rg: 'rg-rgplus-dev' }),
-    n('r2', 'resource', 'App Service · app-web-dev', { rg: 'rg-rgplus-dev' }),
-    n('r3', 'resource', 'PostgreSQL · db-rgplus-dev', { rg: 'rg-rgplus-data' }),
-    n('p1', 'repo', 'rgplus-platform (GitHub)'),
-    n('rg-rgplus-dev', 'rg', 'rg-rgplus-dev'),
-    n('rg-rgplus-data', 'rg', 'rg-rgplus-data'),
-    n('f1', 'finding', 'CFG-004 TLS check disabled'),
+    n('advisory:a1', 'advisory', 'Pre-auth RCE · CVE-2026-00001', { zero_day: true }),
+    n('advisory:a2', 'advisory', 'Logging flaw · CVE-2026-00002', { zero_day: true }),
+    n('advisory:a3', 'advisory', 'DB privilege escalation · CVE-2026-00003'),
+    n('component:c1', 'component', 'example-web-framework 4.1.0'),
+    n('component:c2', 'component', 'example-logging-lib 2.14.1'),
+    n('component:c3', 'component', 'postgresql 15.4'),
+    n('module:m1', 'module', 'edge-gateway'),
+    n('module:m2', 'module', 'web-ui'),
+    n('module:m3', 'module', 'data-layer'),
+    n('resource:r1', 'resource', 'App Service · app-gateway-dev'),
+    n('resource:r2', 'resource', 'App Service · app-web-dev'),
+    n('resource:r3', 'resource', 'PostgreSQL · db-rgplus-dev'),
+    n('repo:p1', 'repo', 'rgplus-platform (GitHub)'),
+    n('rg:rg-rgplus-dev', 'rg', 'rg-rgplus-dev'),
+    n('rg:rg-rgplus-data', 'rg', 'rg-rgplus-data'),
+    n('finding:f1', 'finding', 'CFG-004 TLS check disabled'),
+    n('team:data-platform', 'team', 'data-platform'),
   ],
+  // Stored directions, as written by the graph updater (the page flips depends_on / runs_or_uses / contains).
   edges: [
-    e('a1', 'c1', 'affects'), e('a2', 'c2', 'affects'), e('a3', 'c3', 'affects'),
-    e('c1', 'm1', 'used by'), e('c2', 'm2', 'used by'), e('c3', 'm3', 'used by'),
-    e('c1', 'r1', 'runs on'), e('c2', 'r2', 'runs on'), e('c3', 'r3', 'runs on'),
-    e('m1', 'p1', 'part of'), e('m2', 'p1', 'part of'), e('m3', 'p1', 'part of'),
-    e('r1', 'rg-rgplus-dev', 'in'), e('r2', 'rg-rgplus-dev', 'in'), e('r3', 'rg-rgplus-data', 'in'),
-    e('m3', 'f1', 'has'),
+    e('advisory:a1', 'component:c1', 'affects'), e('advisory:a2', 'component:c2', 'affects'),
+    e('advisory:a3', 'component:c3', 'affects'),
+    e('module:m1', 'component:c1', 'depends_on'), e('module:m2', 'component:c2', 'depends_on'),
+    e('module:m3', 'component:c3', 'depends_on'),
+    e('resource:r1', 'component:c1', 'runs_or_uses'), e('resource:r2', 'component:c2', 'runs_or_uses'),
+    e('resource:r3', 'component:c3', 'runs_or_uses'),
+    e('repo:p1', 'module:m1', 'contains'), e('repo:p1', 'module:m2', 'contains'), e('repo:p1', 'module:m3', 'contains'),
+    e('rg:rg-rgplus-dev', 'resource:r1', 'contains'), e('rg:rg-rgplus-dev', 'resource:r2', 'contains'),
+    e('rg:rg-rgplus-data', 'resource:r3', 'contains'),
+    e('module:m3', 'finding:f1', 'has'),
+    e('team:data-platform', 'resource:r3', 'owns'),
   ],
   paths: [],
+  truncated: 0,
 };
+
+export function sampleBlastRadius(advisoryId: string): BlastRadius {
+  const focus = `advisory:${advisoryId}`;
+  const reached = [...trace(sampleGraph, focus, 'down')].map((id) => sampleGraph.nodes.find((x) => x.id === id)!);
+  const refs = (type: GraphNode['type']) => reached.filter((x) => x.type === type).map(({ id, label }) => ({ id, label }));
+  const ids = new Set(reached.map((x) => x.id));
+  const owns = sampleGraph.edges.filter((x) => x.rel === 'owns' && ids.has(x.to));
+  const teams = [...new Set(owns.map((x) => x.from))].map((id) => ({
+    id,
+    label: id.replace('team:', ''),
+    contact: null,
+    owns: owns.filter((x) => x.from === id).map((x) => x.to),
+    sources: ['inventory'],
+  }));
+  return {
+    focus,
+    advisories: [],
+    components: refs('component'),
+    modules: refs('module'),
+    repos: refs('repo'),
+    resources: refs('resource'),
+    rgs: refs('rg'),
+    teams,
+    paths: [],
+  };
+}
 
 const SEV_RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 

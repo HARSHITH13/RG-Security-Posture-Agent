@@ -191,6 +191,62 @@ class Graph(BaseModel):
     nodes: list[GraphNode]
     edges: list[GraphEdge]
     paths: list[list[str]]
+    truncated: int = Field(default=0, description="Nodes left out because the view hit its node limit")
+
+
+class GraphRef(BaseModel):
+    id: str
+    label: str
+
+
+class NotifyTeam(BaseModel):
+    id: str
+    label: str
+    contact: str | None
+    owns: list[str]
+    sources: list[str]
+
+
+class GraphPath(BaseModel):
+    nodes: list[str]
+    edges: list[GraphEdge]
+
+
+class BlastRadius(BaseModel):
+    focus: str
+    advisories: list[GraphRef]
+    components: list[GraphRef]
+    modules: list[GraphRef]
+    repos: list[GraphRef]
+    resources: list[GraphRef]
+    rgs: list[GraphRef]
+    teams: list[NotifyTeam]
+    paths: list[GraphPath]
+
+
+class AttackPathAdvisory(BaseModel):
+    id: str
+    label: str
+    severity: Severity | None
+
+
+class AttackPathEdge(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: str = Field(alias="from")
+    to: str
+    rel: str
+    confidence: Confidence | None
+    evidence: dict[str, Any]
+
+
+class AttackPath(BaseModel):
+    path: list[str]
+    score: float
+    advisory: AttackPathAdvisory
+    evidence: list[AttackPathEdge]
+    modules: list[str]
+    findings: list[str]
 
 
 class ChatTurn(BaseModel):

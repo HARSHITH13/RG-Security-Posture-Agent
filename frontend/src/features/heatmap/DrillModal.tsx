@@ -15,7 +15,8 @@ interface Item {
 export function drillItems(sel: CellSelection, findings: Finding[], matches: Match[]): Item[] {
   if (sel.area === 'THREAT') {
     return matches
-      .filter((m) => m.module === sel.module)
+      // Same rule as the backend cell count/score (posture.py): not-affected and low-confidence matches don't count.
+      .filter((m) => m.module === sel.module && m.verdict !== 'not_affected' && m.confidence !== 'low')
       .map((m, i) => ({
         key: `${m.component}-${m.advisory.id}-${i}`,
         sev: m.is_zero_day ? 'critical' : m.confidence === 'high' ? 'high' : 'medium',

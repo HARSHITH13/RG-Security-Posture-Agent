@@ -107,6 +107,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/graph/attack-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Attack Paths */
+        get: operations["attack_paths_api_graph_attack_paths_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/graph/blast-radius": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blast Radius */
+        get: operations["blast_radius_api_graph_blast_radius_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingest": {
         parameters: {
             query?: never;
@@ -291,6 +325,65 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** AttackPath */
+        AttackPath: {
+            advisory: components["schemas"]["AttackPathAdvisory"];
+            /** Evidence */
+            evidence: components["schemas"]["AttackPathEdge"][];
+            /** Findings */
+            findings: string[];
+            /** Modules */
+            modules: string[];
+            /** Path */
+            path: string[];
+            /** Score */
+            score: number;
+        };
+        /** AttackPathAdvisory */
+        AttackPathAdvisory: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Severity */
+            severity: ("critical" | "high" | "medium" | "low") | null;
+        };
+        /** AttackPathEdge */
+        AttackPathEdge: {
+            /** Confidence */
+            confidence: ("high" | "medium" | "low") | null;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** From */
+            from: string;
+            /** Rel */
+            rel: string;
+            /** To */
+            to: string;
+        };
+        /** BlastRadius */
+        BlastRadius: {
+            /** Advisories */
+            advisories: components["schemas"]["GraphRef"][];
+            /** Components */
+            components: components["schemas"]["GraphRef"][];
+            /** Focus */
+            focus: string;
+            /** Modules */
+            modules: components["schemas"]["GraphRef"][];
+            /** Paths */
+            paths: components["schemas"]["GraphPath"][];
+            /** Repos */
+            repos: components["schemas"]["GraphRef"][];
+            /** Resources */
+            resources: components["schemas"]["GraphRef"][];
+            /** Rgs */
+            rgs: components["schemas"]["GraphRef"][];
+            /** Teams */
+            teams: components["schemas"]["NotifyTeam"][];
         };
         /** ChatAction */
         ChatAction: {
@@ -477,6 +570,12 @@ export interface components {
             nodes: components["schemas"]["GraphNode"][];
             /** Paths */
             paths: string[][];
+            /**
+             * Truncated
+             * @description Nodes left out because the view hit its node limit
+             * @default 0
+             */
+            truncated: number;
         };
         /** GraphEdge */
         GraphEdge: {
@@ -516,6 +615,20 @@ export interface components {
             type: "advisory" | "component" | "module" | "resource" | "repo" | "rg" | "finding" | "tenant" | "subscription" | "st011" | "owasp" | "cve" | "team";
             /** Zero Day */
             zero_day?: boolean | null;
+        };
+        /** GraphPath */
+        GraphPath: {
+            /** Edges */
+            edges: components["schemas"]["GraphEdge"][];
+            /** Nodes */
+            nodes: string[];
+        };
+        /** GraphRef */
+        GraphRef: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -654,6 +767,19 @@ export interface components {
             tenant_id: string;
             /** Upn */
             upn: string;
+        };
+        /** NotifyTeam */
+        NotifyTeam: {
+            /** Contact */
+            contact: string | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Owns */
+            owns: string[];
+            /** Sources */
+            sources: string[];
         };
         /** Overview */
         Overview: {
@@ -962,7 +1088,13 @@ export interface operations {
     graph_api_graph_get: {
         parameters: {
             query?: {
-                /** @description Max open matches and findings to include */
+                /** @description advisory:<id> | cve:<CVE> | component:<purl@version> | rg:<arm id> | module:<id> | repo:<id> | resource:<key> | finding:<id> | team:<name> */
+                focus?: string | null;
+                /** @description Hops around the focus node */
+                depth?: number;
+                /** @description Show the graph as it was at this time */
+                at?: string | null;
+                /** @description Max nodes in the view */
                 limit?: number;
                 /** @description Comma-separated RG ids within the caller's scope */
                 rgs?: string | null;
@@ -980,6 +1112,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Graph"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attack_paths_api_graph_attack_paths_get: {
+        parameters: {
+            query?: {
+                /** @description Only paths through this resource group */
+                rg?: string | null;
+                at?: string | null;
+                limit?: number;
+                /** @description Comma-separated RG ids within the caller's scope */
+                rgs?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttackPath"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blast_radius_api_graph_blast_radius_get: {
+        parameters: {
+            query?: {
+                advisory?: string | null;
+                cve?: string | null;
+                at?: string | null;
+                /** @description Comma-separated RG ids within the caller's scope */
+                rgs?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlastRadius"];
                 };
             };
             /** @description Validation Error */

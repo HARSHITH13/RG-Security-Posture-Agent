@@ -2,6 +2,7 @@ import { http, HttpResponse, delay } from 'msw';
 import type { ChatRequest, DraftPayload } from '../api/types';
 import {
   sampleAdvisories,
+  sampleBlastRadius,
   sampleChatAnswer,
   sampleFindings,
   sampleGraph,
@@ -17,6 +18,9 @@ export const handlers = [
   http.get('/api/advisories', () => HttpResponse.json(sampleAdvisories)),
   http.get('/api/matches', () => HttpResponse.json(sampleMatches)),
   http.get('/api/graph', () => HttpResponse.json(sampleGraph)),
+  http.get('/api/graph/blast-radius', ({ request }) =>
+    HttpResponse.json(sampleBlastRadius(new URL(request.url).searchParams.get('advisory') ?? '')),
+  ),
   http.post('/api/scan', async () => {
     await delay(400);
     return HttpResponse.json({ scan_id: 'mock-scan-1' }, { status: 202 });

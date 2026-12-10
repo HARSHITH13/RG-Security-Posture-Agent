@@ -80,3 +80,18 @@ def test_maven_property_resolution_and_ranges(tmp_path: Path) -> None:
     log4j = next(c for c in result.components if c.name.endswith("log4j-core"))
     assert log4j.version == "2.14.1" and log4j.purl == "pkg:maven/org.apache.logging.log4j/log4j-core"
     assert [f.rule_id for f in result.findings] == ["DEP-PIN-001"]
+
+
+def test_manual_inventory_exposure_flags(tmp_path: Path) -> None:
+    from app.engines.inventory.manual_inventory import parse_manual_inventory
+
+    _w(tmp_path, "rgplus-inventory.yaml", """systems:
+  - {name: db, product: postgresql, version: "15.4"}
+  - {name: cache, product: redis, version: "7.2", data_store: false}
+  - {name: gw, product: nginx, version: "1.25", internet_facing: true}
+  - {name: odd, product: nginx, internet_facing: "yes"}
+""")
+    flags = {c.resource: (c.evidence["internet_facing"], c.evidence["data_store"])
+             for c in parse_manual_inventory(tmp_path, "rgplus-inventory.yaml")}
+    # data stores default by product, explicit keys win; only a real boolean true marks exposure
+    assert flags == {"db": (False, True), "cache": (False, False), "gw": (True, False), "odd": (False, False)}
